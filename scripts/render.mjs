@@ -23,6 +23,7 @@ if (!id) {
 try {
   const gl = opt('--gl', process.env.REMOTION_GL || (process.platform === 'linux' ? 'swangle' : 'angle'));
   const scale = Number(opt('--scale', process.env.RENDER_SCALE || 1));
+  const imageFormat = opt('--image-format', process.env.REMOTION_IMAGE_FORMAT || 'jpeg');
   const inputProps = { film: id, quality: Number(opt('--quality', 1)), scale, captions: !args.includes('--nocaps'), audio: false };
   const dir = path.resolve('out', opt('--film', id.toLowerCase()));
   fs.mkdirSync(dir, { recursive: true });
@@ -39,6 +40,8 @@ try {
     composition,
     codec: 'h264',
     crf: 16,
+    imageFormat,
+    ...(imageFormat === 'jpeg' ? { jpegQuality: 95 } : {}),
     outputLocation: output,
     inputProps,
     chromiumOptions,
