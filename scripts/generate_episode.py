@@ -14,7 +14,7 @@ DEFAULT_MODELS = [
     m.strip()
     for m in os.environ.get(
         "GEMINI_MODELS",
-        "gemini-3-flash-preview,gemini-4-hydrogen,gemini-3.7-flash,gemini-3.5-flash,gemini-flash-latest",
+        "gemini-3-flash-preview,gemini-2.5-flash,gemini-flash-latest",
     ).split(",")
     if m.strip()
 ]
@@ -123,7 +123,7 @@ def validate_and_normalize(ep: dict) -> dict:
 
 
 def generate_episode(requested_topic: str = "") -> Path:
-    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    api_key = os.environ.get("GEMINI_API_KEY", "").lstrip("\ufeff").strip()
     if not api_key:
         raise RuntimeError("Missing GEMINI_API_KEY")
 
