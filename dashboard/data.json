@@ -2,9 +2,9 @@
   "channel": "Akkii Clips",
   "channel_url": "https://www.youtube.com/channel/UCA4fJtT9O09DaltHho4vujw",
   "schedule": "Daily at 8:30 PM IST",
-  "last_updated_ist": "2026-12-05 23:00:17 IST",
-  "total_uploaded": 1,
-  "queued_count": 1,
+  "last_updated_ist": "2026-12-05 23:07:39 IST",
+  "total_uploaded": 2,
+  "queued_count": 0,
   "uploads": [
     {
       "timestamp_ist": "2026-12-05 23:00:17 IST",
@@ -13,6 +13,15 @@
       "video_id": "eEj591C3P7A",
       "shorts_url": "https://youtube.com/shorts/eEj591C3P7A",
       "title": "Why Golf Balls Need Dents #Shorts",
+      "status": "uploaded"
+    },
+    {
+      "timestamp_ist": "2026-12-05 23:07:39 IST",
+      "channel_id": "UCA4fJtT9O09DaltHho4vujw",
+      "channel_title": "Akkii Clips",
+      "video_id": "Tey90HvF0e8",
+      "shorts_url": "https://youtube.com/shorts/Tey90HvF0e8",
+      "title": "Why Airplane Windows Have a Tiny Hole #Shorts",
       "status": "uploaded"
     }
   ]
