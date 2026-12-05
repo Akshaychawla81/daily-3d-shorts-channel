@@ -1,0 +1,13 @@
+node_modules/
+out/
+work/
+__pycache__/
+*.pyc
+.env
+client_secret.json
+token.json
+channel2_client_secret.json
+channel2_token.json
+public/episode/voice.wav
+public/episode/music.mp3
+public/episode/sfx/*.wav

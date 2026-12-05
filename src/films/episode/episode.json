@@ -1,0 +1,41 @@
+{
+  "slug": "why-bridges-have-metal-teeth",
+  "title": "Why Bridges Have Metal Teeth",
+  "yt_title": "Why Bridges Have Metal Teeth #Shorts",
+  "yt_description": "Why Bridges Have Metal Teeth #Shorts\n\n#Engineering #ScienceFacts #Shorts",
+  "yt_tags": ["Shorts", "Engineering", "ScienceFacts", "Physics"],
+  "voice": "am_puck",
+  "speed": 1.18,
+  "music_mode": "marimba",
+  "music_bpm": 116,
+  "script": "He sawed giant metal gaps right across a busy highway bridge.",
+  "cast": {
+    "engineer": {
+      "body": "#1d3557",
+      "shirt": "#f4f1de",
+      "apron": "#d65a31",
+      "hat": "goggles",
+      "hatColor": "#e9c46a",
+      "hair": "#3a2618",
+      "blush": true
+    }
+  },
+  "shots": [
+    {
+      "id": "open",
+      "start_word": "__START__",
+      "scene": "workshop",
+      "cam_from": [0.2, 1.4, 2.8],
+      "cam_to": [0.4, 1.35, 2.2],
+      "tgt_from": [0, 1.0, 0],
+      "tgt_to": [0, 1.05, 0],
+      "sign_title": "EXPANSION GAP",
+      "sign_sub": "TEST",
+      "prop": "gear",
+      "actors": [
+        { "who": "engineer", "x": -0.5, "z": 0.4, "face": "determined", "arms": "point", "turn": 0.3 }
+      ]
+    }
+  ],
+  "sfx": []
+}
