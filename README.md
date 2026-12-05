@@ -33,10 +33,10 @@ In the browser sign-in prompt, **select your new YouTube channel**. It saves `C:
 <!-- DASHBOARD_START -->
 ## Live Upload Report (Auto-Updated)
 
-- **Channel:** Daily 3D Science
+- **Channel:** Akkii Clips
 - **Total Uploaded:** 0
 - **Total Runs Logged:** 0
-- **Last Updated:** 2026-12-05 22:36:59 IST
+- **Last Updated:** 2026-12-05 22:55:55 IST
 
 | Date (IST) | Title | Status | Link |
 |---|---|---|---|

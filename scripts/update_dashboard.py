@@ -53,14 +53,14 @@ def update_readme(rows: list[dict], last_updated: str, channel_name: str):
 def main():
     rows = load_uploads()
     now_ist = datetime.now(IST).strftime("%Y-%m-%d %H:%M:%S IST")
-    ch_name = next((r["channel_title"] for r in reversed(rows) if r.get("channel_title")), "Daily 3D Science")
-    ch_id = next((r["channel_id"] for r in reversed(rows) if r.get("channel_id")), "")
+    ch_name = next((r["channel_title"] for r in reversed(rows) if r.get("channel_title")), "Akkii Clips")
+    ch_id = next((r["channel_id"] for r in reversed(rows) if r.get("channel_id")), "UCA4fJtT9O09DaltHho4vujw")
     q_dir = ROOT / "queue"
     q_count = len([d for d in q_dir.iterdir() if d.is_dir() and not d.name.startswith(".")]) if q_dir.exists() else 0
     update_readme(rows, now_ist, ch_name)
     payload = {
         "channel": ch_name,
-        "channel_url": f"https://www.youtube.com/channel/{ch_id}" if ch_id else "https://youtube.com",
+        "channel_url": f"https://www.youtube.com/channel/{ch_id}",
         "schedule": "Daily at 6:30 PM IST",
         "last_updated_ist": now_ist,
         "total_uploaded": sum(1 for r in rows if r.get("status") == "uploaded"),
