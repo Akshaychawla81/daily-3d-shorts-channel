@@ -13,7 +13,7 @@ if (Test-Path $EnvFile) {
 }
 
 $env:YT_MADE_FOR_KIDS = "false"
-$env:YT_PUBLISH_AT_UTC = "13:00"   # 6:30 PM IST
+$env:YT_PUBLISH_AT_UTC = "15:00"   # 8:30 PM IST
 $env:RENDER_QUALITY = "1"
 $env:RENDER_CONCURRENCY = "1"
 

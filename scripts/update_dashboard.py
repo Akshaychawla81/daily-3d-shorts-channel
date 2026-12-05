@@ -61,7 +61,7 @@ def main():
     payload = {
         "channel": ch_name,
         "channel_url": f"https://www.youtube.com/channel/{ch_id}",
-        "schedule": "Daily at 6:30 PM IST",
+        "schedule": "Daily at 8:30 PM IST",
         "last_updated_ist": now_ist,
         "total_uploaded": sum(1 for r in rows if r.get("status") == "uploaded"),
         "queued_count": q_count,

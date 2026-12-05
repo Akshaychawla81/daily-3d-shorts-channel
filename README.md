@@ -19,12 +19,12 @@ In the browser sign-in prompt, **select your new YouTube channel**. It saves `C:
 
 ### Option A: Local GPU Daily Task *(Recommended for full `--quality 1` 3D motion blur)*
 1. Create `.env` in this folder with `GEMINI_API_KEY=your_key`.
-2. Schedule `powershell -ExecutionPolicy Bypass -File scripts\run_local_daily.ps1` once a day in Windows Task Scheduler (e.g., 2:30 PM IST -> schedules YouTube `publishAt` for 6:30 PM IST).
+2. Schedule `powershell -ExecutionPolicy Bypass -File scripts\run_local_daily.ps1` once a day in Windows Task Scheduler (e.g., 4:30 PM IST -> schedules YouTube `publishAt` for 8:30 PM IST).
 
 ### Option B: Cloud Queue (`ubuntu-latest` GitHub Actions)
 1. Batch-render episodes locally into `queue/<slug>/` (`renders/*.mp4` + `script.json`) and push to a new private GitHub repo.
 2. Add GitHub Secrets: `YT_CLIENT_SECRET_JSON`, `YT_TOKEN_JSON` (contents of `channel2_token.json`), and `GEMINI_API_KEY`.
-3. `.github/workflows/daily-short.yml` runs daily at `09:00 UTC` (2:30 PM IST) and schedules 1 Short/day for `13:00 UTC` (6:30 PM IST).
+3. `.github/workflows/daily-short.yml` runs daily at `11:00 UTC` (4:30 PM IST) and schedules 1 Short/day for `15:00 UTC` (8:30 PM IST).
 
 ## 3. Pre-loaded Ready-to-Upload Episodes in `queue/`
 - `queue/01-why-golf-balls-need-dents/`
@@ -36,7 +36,7 @@ In the browser sign-in prompt, **select your new YouTube channel**. It saves `C:
 - **Channel:** Akkii Clips
 - **Total Uploaded:** 0
 - **Total Runs Logged:** 0
-- **Last Updated:** 2026-12-05 22:55:55 IST
+- **Last Updated:** 2026-12-05 22:59:11 IST
 
 | Date (IST) | Title | Status | Link |
 |---|---|---|---|

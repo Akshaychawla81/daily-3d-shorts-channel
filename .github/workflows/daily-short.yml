@@ -2,8 +2,8 @@ name: Daily 3D YouTube Short
 
 on:
   schedule:
-    # 02:30 PM IST (09:00 UTC) -> uploads and schedules go-live at 6:30 PM IST (13:00 UTC)
-    - cron: '0 9 * * *'
+    # 04:30 PM IST (11:00 UTC) -> uploads and schedules go-live at 8:30 PM IST (15:00 UTC)
+    - cron: '0 11 * * *'
   workflow_dispatch:
     inputs:
       topic:
@@ -20,7 +20,7 @@ on:
           - unlisted
           - private
       publish_at_utc:
-        description: Optional UTC go-live HH:MM (e.g. 13:00 for 6:30 PM IST; blank = immediate)
+        description: Optional UTC go-live HH:MM (e.g. 15:00 for 8:30 PM IST; blank = immediate)
         required: false
         default: ''
 
@@ -79,7 +79,7 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           YT_PRIVACY: ${{ inputs.privacy || 'public' }}
-          YT_PUBLISH_AT_UTC: ${{ github.event_name == 'schedule' && '13:00' || inputs.publish_at_utc || '' }}
+          YT_PUBLISH_AT_UTC: ${{ github.event_name == 'schedule' && '15:00' || inputs.publish_at_utc || '' }}
           YT_MADE_FOR_KIDS: 'false'
           YT_CATEGORY: '27'
           SHORT_TOPIC: ${{ inputs.topic || '' }}

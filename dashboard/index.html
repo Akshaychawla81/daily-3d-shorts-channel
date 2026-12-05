@@ -53,7 +53,7 @@
     <div class="grid">
       <div class="card"><div class="label">Total Shorts Uploaded</div><div class="val" id="totalUploaded">0</div></div>
       <div class="card"><div class="label">Queued Episodes Ready</div><div class="val" id="queuedCount">—</div></div>
-      <div class="card"><div class="label">Schedule</div><div class="val" style="font-size:1.15rem" id="schedule">Daily 6:30 PM IST</div></div>
+      <div class="card"><div class="label">Schedule</div><div class="val" style="font-size:1.15rem" id="schedule">Daily 8:30 PM IST</div></div>
       <div class="card"><div class="label">Last Updated</div><div class="val" style="font-size:1.05rem" id="lastUpdated">—</div></div>
     </div>
     <div class="panel">
@@ -94,7 +94,7 @@
         if (d.channel_url) document.getElementById('channelLink').href = d.channel_url;
         document.getElementById('totalUploaded').textContent = d.total_uploaded ?? 0;
         document.getElementById('queuedCount').textContent = d.queued_count ?? 0;
-        document.getElementById('schedule').textContent = d.schedule || 'Daily 6:30 PM IST';
+        document.getElementById('schedule').textContent = d.schedule || 'Daily 8:30 PM IST';
         document.getElementById('lastUpdated').textContent = d.last_updated_ist || '—';
         allUploads = (d.uploads || []).slice().reverse();
         render(allUploads);
