@@ -112,7 +112,7 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
-        chunk: [0, 1, 2, 3, 4, 5, 6, 7]
+        chunk: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -141,14 +141,14 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 || sudo apt-get install -y -qq libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1
 
-      - name: Render 3D chunk ${{ matrix.chunk }}/8
+      - name: Render 3D chunk ${{ matrix.chunk }}/10
         env:
           REMOTION_GL: 'swangle'
           RENDER_QUALITY: '0'
-          RENDER_CONCURRENCY: '3'
+          RENDER_CONCURRENCY: '2'
           RENDER_SCALE: '1'
           REMOTION_IMAGE_FORMAT: 'jpeg'
-        run: python3 scripts/run_daily.py --stage render-chunk --chunk-index ${{ matrix.chunk }} --num-chunks 8
+        run: python3 scripts/run_daily.py --stage render-chunk --chunk-index ${{ matrix.chunk }} --num-chunks 10
 
       - name: Upload rendered chunk
         uses: actions/upload-artifact@v4
@@ -211,7 +211,7 @@ jobs:
           YT_MADE_FOR_KIDS: 'false'
           YT_CATEGORY: '27'
           DRY_RUN: ${{ inputs.dry_run == true && 'true' || 'false' }}
-        run: python scripts/run_daily.py --stage finalize --num-chunks 8
+        run: python scripts/run_daily.py --stage finalize --num-chunks 10
 
       - name: Upload rendered Short artifact
         if: always() && needs.prepare.outputs.has_mp4 == 'false'
