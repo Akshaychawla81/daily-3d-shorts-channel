@@ -23,6 +23,11 @@ on:
         description: Optional UTC go-live HH:MM (e.g. 15:00 for 8:30 PM IST; blank = immediate)
         required: false
         default: ''
+      dry_run:
+        description: Generate & render video without uploading to YouTube
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -50,22 +55,36 @@ jobs:
             echo "has_mp4=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Install system ffmpeg & Chrome (only when rendering in CI)
+      - name: Cache Kokoro & Whisper models
+        if: steps.queue.outputs.has_mp4 == 'false'
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.faceless-shorts
+            ~/.cache/huggingface
+          key: akkii-models-v1
+
+      - name: Install system ffmpeg & WebGL deps (only when rendering in CI)
         if: steps.queue.outputs.has_mp4 == 'false'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg wget gnupg ca-certificates
-          wget -q -O /tmp/chrome.deb https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
-          sudo apt-get install -y -qq /tmp/chrome.deb || sudo apt-get -f install -y -qq
+          sudo apt-get install -y -qq ffmpeg libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 || sudo apt-get install -y -qq ffmpeg libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1
 
       - name: Install Python dependencies
         run: pip install -q -r requirements.txt
+
+      - name: Pre-download Kokoro & Whisper models
+        if: steps.queue.outputs.has_mp4 == 'false'
+        run: |
+          python scripts/kokoro_voice.py --download
+          python -c "from faster_whisper import WhisperModel; WhisperModel('small.en', device='cpu', compute_type='int8')"
 
       - name: Install Node dependencies (only when rendering in CI)
         if: steps.queue.outputs.has_mp4 == 'false'
         run: npm ci --no-audit --no-fund
 
       - name: Restore YouTube OAuth credentials
+        if: inputs.dry_run != true
         env:
           YT_CLIENT_SECRET_JSON: ${{ secrets.YT_CLIENT_SECRET_JSON }}
           YT_TOKEN_JSON: ${{ secrets.YT_TOKEN_JSON }}
@@ -83,15 +102,28 @@ jobs:
           YT_MADE_FOR_KIDS: 'false'
           YT_CATEGORY: '27'
           SHORT_TOPIC: ${{ inputs.topic || '' }}
+          DRY_RUN: ${{ inputs.dry_run == true && 'true' || 'false' }}
+          WHISPER_MODEL: 'small.en'
+          REMOTION_GL: 'swangle'
           RENDER_QUALITY: '0'
+          RENDER_CONCURRENCY: '2'
+          RENDER_SCALE: '1'
         run: python scripts/run_daily.py
 
+      - name: Upload rendered Short artifact
+        if: always() && steps.queue.outputs.has_mp4 == 'false'
+        uses: actions/upload-artifact@v4
+        with:
+          name: daily-3d-short
+          path: work/artifacts/*.mp4
+          if-no-files-found: ignore
+
       - name: Update report & dashboard data
-        if: always()
+        if: always() && inputs.dry_run != true
         run: python scripts/update_dashboard.py
 
       - name: Publish live GitHub Pages dashboard
-        if: always() && env.DASHBOARD_TOKEN != ''
+        if: always() && inputs.dry_run != true && env.DASHBOARD_TOKEN != ''
         env:
           DASHBOARD_TOKEN: ${{ secrets.DASHBOARD_TOKEN }}
         run: |
@@ -108,6 +140,7 @@ jobs:
         run: rm -f channel2_client_secret.json channel2_token.json
 
       - name: Commit history, README & queue state
+        if: inputs.dry_run != true
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

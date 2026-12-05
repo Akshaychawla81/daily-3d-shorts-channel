@@ -30,7 +30,8 @@ _, pcm = wavfile.read(tmp16)
 tmp16.unlink(missing_ok=True)
 audio16 = (pcm.astype(np.float32) / 32768.0)
 
-model = WhisperModel('medium', device='cpu', compute_type='int8')
+model_name = _os.environ.get('WHISPER_MODEL', 'medium')
+model = WhisperModel(model_name, device='cpu', compute_type='int8')
 segs, _ = model.transcribe(audio16, word_timestamps=True, vad_filter=False, language='en')
 heard = [w for s in segs for w in s.words]
 words = []

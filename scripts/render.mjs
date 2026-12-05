@@ -21,12 +21,14 @@ if (!id) {
   process.exit(2);
 }
 try {
-  const inputProps = { film: id, quality: Number(opt('--quality', 1)), scale: Number(opt('--scale', 1)), captions: !args.includes('--nocaps'), audio: false };
+  const gl = opt('--gl', process.env.REMOTION_GL || (process.platform === 'linux' ? 'swangle' : 'angle'));
+  const scale = Number(opt('--scale', process.env.RENDER_SCALE || 1));
+  const inputProps = { film: id, quality: Number(opt('--quality', 1)), scale, captions: !args.includes('--nocaps'), audio: false };
   const dir = path.resolve('out', opt('--film', id.toLowerCase()));
   fs.mkdirSync(dir, { recursive: true });
   const output = path.join(dir, `${opt('--name', 'draft')}.mp4`);
   const serveUrl = await bundle({ entryPoint: path.resolve('src/index.ts'), publicDir: path.resolve('public') });
-  const chromiumOptions = { gl: 'angle' };
+  const chromiumOptions = { gl };
   const composition = await selectComposition({ serveUrl, id, inputProps, chromiumOptions });
   const from = opt('--from', null);
   const to = opt('--to', null);

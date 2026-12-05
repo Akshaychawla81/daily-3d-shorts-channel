@@ -38,9 +38,10 @@ def find_python(kind: str) -> str:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--topic", default=os.environ.get("SHORT_TOPIC", ""))
-    ap.add_argument("--dry-run", action="store_true", help="Build and render without uploading to YouTube")
+    ap.add_argument("--dry-run", action="store_true", default=os.environ.get("DRY_RUN", "").lower() == "true", help="Build and render without uploading to YouTube")
     ap.add_argument("--quality", default=os.environ.get("RENDER_QUALITY", "1"))
     ap.add_argument("--concurrency", default=os.environ.get("RENDER_CONCURRENCY", "1"))
+    ap.add_argument("--scale", default=os.environ.get("RENDER_SCALE", "1"))
     args = ap.parse_args()
 
     privacy = os.environ.get("YT_PRIVACY", "public").strip() or "public"
@@ -90,18 +91,21 @@ def main():
     }
     (ROOT / "src" / "films" / "episode" / "sound.json").write_text(json.dumps(sound_json, indent=2), encoding="utf-8")
 
-    run(["node", "scripts/render.mjs", "--id", "Episode", "--name", "latest", "--quality", str(args.quality), "--concurrency", str(args.concurrency)])
+    run(["node", "scripts/render.mjs", "--id", "Episode", "--name", "latest", "--quality", str(args.quality), "--concurrency", str(args.concurrency), "--scale", str(args.scale)])
     out_dir = ROOT / "out" / "episode"
     raw_mp4 = out_dir / "latest.mp4"
     mix_mp4 = out_dir / f"{slug}.mp4"
     run([wpy, "-I", str(ROOT / "scripts" / "mix.py"), "--film", "episode", str(raw_mp4), str(mix_mp4)])
 
-    # Stage into upload package for upload_to_youtube.py
+    # Stage into upload package for upload_to_youtube.py & CI artifact upload
     pkg = ROOT / "work" / slug
     (pkg / "renders").mkdir(parents=True, exist_ok=True)
     final_mp4 = pkg / "renders" / f"{slug}.mp4"
     shutil.copy2(mix_mp4, final_mp4)
     (pkg / "script.json").write_text(json.dumps(ep, indent=2, ensure_ascii=False), encoding="utf-8")
+    art_dir = ROOT / "work" / "artifacts"
+    art_dir.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(mix_mp4, art_dir / f"{slug}.mp4")
 
     if args.dry_run:
         print(f"Dry run complete: {final_mp4}", flush=True)
