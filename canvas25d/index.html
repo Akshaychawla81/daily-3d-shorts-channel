@@ -1,0 +1,22 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Akkii Clips 2.5D Canvas</title>
+<style>
+@font-face { font-family: 'Inter'; font-weight: 700; src: url('../public/fonts/Inter-Bold.ttf') format('truetype'); }
+@font-face { font-family: 'Inter'; font-weight: 900; src: url('../public/fonts/Inter-Black.ttf') format('truetype'); }
+html, body { margin: 0; background: #141016; height: 100%; }
+body { display: flex; align-items: center; justify-content: center; }
+canvas { display: block; height: 100vh; width: auto; max-width: 100vw; object-fit: contain; }
+body.capture canvas { height: auto; width: auto; }
+#play { position: fixed; font: 900 28px Inter, sans-serif; padding: 16px 34px; border: 0; border-radius: 40px; background: #e9c46a; color: #141016; cursor: pointer; }
+</style>
+</head>
+<body>
+<canvas id="cv" width="1080" height="1920"></canvas>
+<button id="play" hidden>▶ PLAY</button>
+<script>if (location.search.includes('capture')) document.body.className = 'capture';</script>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

@@ -1,4 +1,4 @@
-name: Daily 3D YouTube Short
+name: Daily 2.5D YouTube Short
 
 on:
   schedule:
@@ -33,13 +33,18 @@ permissions:
   contents: write
 
 jobs:
-  prepare:
+  daily-short:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    outputs:
-      has_mp4: ${{ steps.queue.outputs.has_mp4 }}
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
 
       - name: Check if pre-rendered queue MP4 exists
         id: queue
@@ -50,31 +55,6 @@ jobs:
             echo "has_mp4=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Set up Node (for TypeScript validation)
-        if: steps.queue.outputs.has_mp4 == 'false'
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-
-      - name: Cache Node dependencies & Remotion browser
-        id: prep-node-cache
-        if: steps.queue.outputs.has_mp4 == 'false'
-        uses: actions/cache@v4
-        with:
-          path: node_modules
-          key: akkii-node-linux-v1-${{ hashFiles('package-lock.json') }}
-
-      - name: Install Node dependencies
-        if: steps.queue.outputs.has_mp4 == 'false' && steps.prep-node-cache.outputs.cache-hit != 'true'
-        run: npm ci --no-audit --no-fund
-
-      - name: Set up Python
-        if: steps.queue.outputs.has_mp4 == 'false'
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-          cache: 'pip'
-
       - name: Cache Kokoro & Whisper models
         if: steps.queue.outputs.has_mp4 == 'false'
         uses: actions/cache@v4
@@ -84,14 +64,18 @@ jobs:
             ~/.cache/huggingface
           key: akkii-models-v1
 
-      - name: Install ffmpeg
+      - name: Install ffmpeg & Google Chrome (for 2.5D Canvas capture)
         if: steps.queue.outputs.has_mp4 == 'false'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg
+          sudo apt-get install -y -qq ffmpeg wget ca-certificates libasound2t64 || sudo apt-get install -y -qq ffmpeg wget ca-certificates
+          if ! command -v google-chrome >/dev/null 2>&1; then
+            wget -q -O /tmp/chrome.deb https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+            sudo apt-get install -y -qq /tmp/chrome.deb || sudo apt-get -f install -y -qq
+          fi
+          google-chrome --version
 
       - name: Install Python dependencies
-        if: steps.queue.outputs.has_mp4 == 'false'
         run: pip install -q -r requirements.txt
 
       - name: Pre-download Kokoro & Whisper models
@@ -99,118 +83,6 @@ jobs:
         run: |
           python scripts/kokoro_voice.py --download
           python -c "from faster_whisper import WhisperModel; WhisperModel('small.en', device='cpu', compute_type='int8')"
-
-      - name: Generate script, voice, captions & SFX
-        if: steps.queue.outputs.has_mp4 == 'false'
-        env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          SHORT_TOPIC: ${{ inputs.topic || '' }}
-          WHISPER_MODEL: 'small.en'
-        run: python scripts/run_daily.py --stage prep
-
-      - name: Upload prepared episode assets
-        if: steps.queue.outputs.has_mp4 == 'false'
-        uses: actions/upload-artifact@v4
-        with:
-          name: episode-prep
-          retention-days: 1
-          path: |
-            src/films/episode/episode.json
-            src/films/episode/customProp.ts
-            src/films/episode/script.txt
-            src/films/episode/words.json
-            src/films/episode/sound.json
-            public/episode/
-            work/prep_meta.json
-
-  render-chunks:
-    needs: prepare
-    if: needs.prepare.outputs.has_mp4 == 'false'
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    strategy:
-      fail-fast: true
-      matrix:
-        chunk: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-
-      - name: Download prepared episode assets
-        uses: actions/download-artifact@v4
-        with:
-          name: episode-prep
-          path: .
-
-      - name: Cache Node dependencies & Remotion browser
-        id: node-cache
-        uses: actions/cache@v4
-        with:
-          path: node_modules
-          key: akkii-node-linux-v1-${{ hashFiles('package-lock.json') }}
-
-      - name: Install Node dependencies
-        if: steps.node-cache.outputs.cache-hit != 'true'
-        run: npm ci --no-audit --no-fund
-
-      - name: Install WebGL shared libraries
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 || sudo apt-get install -y -qq libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1
-
-      - name: Render 3D chunk ${{ matrix.chunk }}/10
-        env:
-          REMOTION_GL: 'swangle'
-          RENDER_QUALITY: '0'
-          RENDER_CONCURRENCY: '2'
-          RENDER_SCALE: '1'
-          REMOTION_IMAGE_FORMAT: 'jpeg'
-        run: python3 scripts/run_daily.py --stage render-chunk --chunk-index ${{ matrix.chunk }} --num-chunks 10
-
-      - name: Upload rendered chunk
-        uses: actions/upload-artifact@v4
-        with:
-          name: chunk-${{ matrix.chunk }}
-          retention-days: 1
-          path: out/episode/chunk_*.mp4
-
-  finalize:
-    needs: [prepare, render-chunks]
-    if: always() && needs.prepare.result == 'success' && (needs.prepare.outputs.has_mp4 == 'true' || needs.render-chunks.result == 'success')
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-          cache: 'pip'
-
-      - name: Install ffmpeg
-        if: needs.prepare.outputs.has_mp4 == 'false'
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg
-
-      - name: Install Python dependencies
-        run: pip install -q -r requirements.txt
-
-      - name: Download prepared assets & rendered chunks
-        if: needs.prepare.outputs.has_mp4 == 'false'
-        uses: actions/download-artifact@v4
-        with:
-          name: episode-prep
-          path: .
-
-      - name: Download rendered chunks
-        if: needs.prepare.outputs.has_mp4 == 'false'
-        uses: actions/download-artifact@v4
-        with:
-          pattern: chunk-*
-          path: out/episode
-          merge-multiple: true
 
       - name: Restore YouTube OAuth credentials
         if: inputs.dry_run != true
@@ -223,17 +95,21 @@ jobs:
           printf '%s' "$YT_CLIENT_SECRET_JSON" > channel2_client_secret.json
           printf '%s' "$YT_TOKEN_JSON" > channel2_token.json
 
-      - name: Stitch, master audio & upload Short
+      - name: Generate, render 2.5D Canvas & upload Short
         env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           YT_PRIVACY: ${{ inputs.privacy || 'public' }}
           YT_PUBLISH_AT_UTC: ${{ github.event_name == 'schedule' && '15:00' || inputs.publish_at_utc || '' }}
           YT_MADE_FOR_KIDS: 'false'
           YT_CATEGORY: '27'
+          SHORT_TOPIC: ${{ inputs.topic || '' }}
           DRY_RUN: ${{ inputs.dry_run == true && 'true' || 'false' }}
-        run: python scripts/run_daily.py --stage finalize --num-chunks 10
+          WHISPER_MODEL: 'small.en'
+          RENDER_ENGINE: '25d'
+        run: python scripts/run_daily.py
 
       - name: Upload rendered Short artifact
-        if: always() && needs.prepare.outputs.has_mp4 == 'false'
+        if: always() && steps.queue.outputs.has_mp4 == 'false'
         uses: actions/upload-artifact@v4
         with:
           name: daily-3d-short
@@ -267,4 +143,4 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add history.json upload_history.csv README.md dashboard/data.json queue/
-          git diff --cached --quiet || (git commit -m "chore: daily 3D short upload [skip ci]" && git push)
+          git diff --cached --quiet || (git commit -m "chore: daily 2.5D short upload [skip ci]" && git push)

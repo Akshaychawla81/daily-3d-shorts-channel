@@ -1,8 +1,7 @@
-"""Daily orchestrator for the new automated 3D Shorts channel.
+"""Daily orchestrator for Akkii Clips (2.5D Canvas default, ~1-2 min cloud render; optional 3D engine).
 1. If queue/<slug>/ contains a pre-rendered MP4 (renders/*.mp4), uploads it directly.
-2. Otherwise generates a fresh episode.json via GEMINI_API_KEY, synthesizes Kokoro + Whisper + audio mix,
-   renders the 3D Remotion composition (single pass or parallel frame-range chunks), masters to -14.1 LUFS,
-   and uploads to YouTube (unless --dry-run).
+2. Otherwise generates a fresh episode + bespoke shots via GEMINI_API_KEY, synthesizes Kokoro + Whisper + audio mix,
+   renders via fast 2.5D Canvas (or Remotion 3D if --engine 3d), masters to -14.1 LUFS, and uploads to YouTube.
 """
 import argparse
 import json
@@ -93,6 +92,7 @@ def prepare_episode(topic: str, kpy: str, wpy: str) -> dict:
         "events": valid_events,
     }
     (ROOT / "src" / "films" / "episode" / "sound.json").write_text(json.dumps(sound_json, indent=2), encoding="utf-8")
+
     duration = float(words[-1]["e"]) + 0.45 if words else 10.0
     total_frames = max(1, round(duration * 30))
 
@@ -101,38 +101,6 @@ def prepare_episode(topic: str, kpy: str, wpy: str) -> dict:
     PREP_META_FILE.write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
     print(f"Prepared episode '{slug}': {total_frames} frames ({duration:.2f}s)", flush=True)
     return meta
-
-
-def render_chunk(args, chunk_index: int, num_chunks: int):
-    meta = json.loads(PREP_META_FILE.read_text(encoding="utf-8"))
-    total_frames = int(meta["total_frames"])
-    from_f = (total_frames * chunk_index) // num_chunks
-    to_f = (total_frames * (chunk_index + 1)) // num_chunks - 1
-    if from_f > to_f:
-        print(f"Chunk {chunk_index}/{num_chunks} empty, skipping.", flush=True)
-        return
-    name = f"chunk_{chunk_index:02d}"
-    run([
-        "node", "scripts/render.mjs",
-        "--id", "Episode",
-        "--name", name,
-        "--quality", str(args.quality),
-        "--concurrency", str(args.concurrency),
-        "--scale", str(args.scale),
-        "--image-format", str(args.image_format),
-        "--from", str(from_f),
-        "--to", str(to_f),
-    ])
-
-
-def concat_chunks(num_chunks: int, out_dir: Path, raw_mp4: Path):
-    by_name = {p.name: p for p in out_dir.rglob("chunk_*.mp4")}
-    chunks = [by_name[f"chunk_{i:02d}.mp4"] for i in range(num_chunks) if f"chunk_{i:02d}.mp4" in by_name]
-    if not chunks:
-        raise FileNotFoundError(f"No rendered chunk_*.mp4 files found in {out_dir}")
-    concat_file = out_dir / "concat.txt"
-    concat_file.write_text("".join(f"file '{c.resolve().as_posix()}'\n" for c in chunks), encoding="utf-8")
-    run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(concat_file), "-c", "copy", str(raw_mp4)])
 
 
 def finalize_episode(meta: dict, raw_mp4: Path, kpy: str, wpy: str, privacy: str, category: str, dry_run: bool):
@@ -165,13 +133,12 @@ def finalize_episode(meta: dict, raw_mp4: Path, kpy: str, wpy: str, privacy: str
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--stage", choices=["full", "prep", "render-chunk", "finalize"], default="full")
-    ap.add_argument("--chunk-index", type=int, default=0)
-    ap.add_argument("--num-chunks", type=int, default=8)
+    ap.add_argument("--engine", choices=["25d", "3d"], default=os.environ.get("RENDER_ENGINE", "25d"))
     ap.add_argument("--topic", default=os.environ.get("SHORT_TOPIC", ""))
     ap.add_argument("--dry-run", action="store_true", default=os.environ.get("DRY_RUN", "").lower() == "true", help="Build and render without uploading to YouTube")
+    ap.add_argument("--skip-prep", action="store_true", help="Render existing generated episode without re-calling Gemini")
     ap.add_argument("--quality", default=os.environ.get("RENDER_QUALITY", "1"))
-    ap.add_argument("--concurrency", default=os.environ.get("RENDER_CONCURRENCY", "1"))
+    ap.add_argument("--concurrency", default=os.environ.get("RENDER_CONCURRENCY", "2"))
     ap.add_argument("--scale", default=os.environ.get("RENDER_SCALE", "1"))
     ap.add_argument("--image-format", default=os.environ.get("REMOTION_IMAGE_FORMAT", "jpeg"))
     args = ap.parse_args()
@@ -181,46 +148,30 @@ def main():
     kpy = find_python("kokoro")
     wpy = find_python("whisper")
 
-    if args.stage in ("full", "prep"):
-        qdir = find_queued_episode()
-        if qdir:
-            if args.stage == "prep":
-                print(f"Queue already has pre-rendered episode: {qdir.name}", flush=True)
-                return
-            upload_queued_episode(qdir, kpy, privacy, category, args.dry_run)
-            return
-
-    if args.stage == "prep":
-        prepare_episode(args.topic.strip(), kpy, wpy)
-        return
-
-    if args.stage == "render-chunk":
-        render_chunk(args, args.chunk_index, args.num_chunks)
-        return
-
-    if args.stage == "finalize":
+    if not args.skip_prep:
         qdir = find_queued_episode()
         if qdir:
             upload_queued_episode(qdir, kpy, privacy, category, args.dry_run)
             return
+        meta = prepare_episode(args.topic.strip(), kpy, wpy)
+    else:
         meta = json.loads(PREP_META_FILE.read_text(encoding="utf-8"))
-        out_dir = ROOT / "out" / "episode"
-        raw_mp4 = out_dir / "latest.mp4"
-        concat_chunks(args.num_chunks, out_dir, raw_mp4)
-        finalize_episode(meta, raw_mp4, kpy, wpy, privacy, category, args.dry_run)
-        return
 
-    meta = prepare_episode(args.topic.strip(), kpy, wpy)
-    run([
-        "node", "scripts/render.mjs",
-        "--id", "Episode",
-        "--name", "latest",
-        "--quality", str(args.quality),
-        "--concurrency", str(args.concurrency),
-        "--scale", str(args.scale),
-        "--image-format", str(args.image_format),
-    ])
     raw_mp4 = ROOT / "out" / "episode" / "latest.mp4"
+    if args.engine == "25d":
+        run(["node", "canvas25d/tools/capture.mjs", "check"])
+        run(["node", "canvas25d/tools/capture.mjs", "video", str(raw_mp4)])
+    else:
+        run([
+            "node", "scripts/render.mjs",
+            "--id", "Episode",
+            "--name", "latest",
+            "--quality", str(args.quality),
+            "--concurrency", str(args.concurrency),
+            "--scale", str(args.scale),
+            "--image-format", str(args.image_format),
+        ])
+
     finalize_episode(meta, raw_mp4, kpy, wpy, privacy, category, args.dry_run)
 
 
