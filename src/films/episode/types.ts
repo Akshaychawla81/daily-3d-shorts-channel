@@ -3,6 +3,17 @@ import { Arms, Face, Hat } from '../../engine/cast';
 export type SceneId = 'workshop' | 'outdoor' | 'lab' | 'cabin';
 export type PropKind = 'sphere' | 'dimpled' | 'gear' | 'pendulum' | 'airflow' | 'none';
 
+export interface DiagramSpec {
+  mode?: 'diagram' | 'compare' | 'alert' | 'formula';
+  title: string;
+  subtitle?: string;
+  left_label?: string;
+  right_label?: string;
+  left_bad?: boolean;
+  right_good?: boolean;
+  callout?: string;
+}
+
 export interface CastDef {
   body: string;
   shirt: string;
@@ -51,6 +62,10 @@ export interface EpisodeShot {
   sign_title?: string;
   sign_sub?: string;
   prop?: PropKind;
+  /** Custom state name passed to customProp.ts for word/beat-synced 3D animation */
+  prop_state?: string;
+  /** Rich explanatory diagram drawn on the in-world display board */
+  diagram?: DiagramSpec;
   actors: ActorPlacement[];
 }
 

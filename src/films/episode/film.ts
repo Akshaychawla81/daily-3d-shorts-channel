@@ -100,6 +100,13 @@ function mouth(t: number) {
   return 1;
 }
 
+function currentWord(t: number): string {
+  for (const x of WORDS) {
+    if (t >= x.s && t <= x.e) return x.w.replace(/[^\w'-]/g, '').toLowerCase();
+  }
+  return '';
+}
+
 function buildShots(): Shot[] {
   const times = SPEC.shots.map((s, idx) => (idx === 0 ? 0 : Math.max(0.2, atWord(s.start_word, s.word_index ?? 0))));
   // Ensure strictly monotonic shot times
@@ -125,7 +132,13 @@ function buildShots(): Shot[] {
       blur: 4,
       cam: (t) => ({ pos: move(t, a, b, p0, p1), tgt: move(t, a, b, t0, t1), fov: es.fov ?? 48 }),
       act: (t, f) => {
-        f.world.update(es.scene, es.prop ?? 'none', es.sign_title ?? '', es.sign_sub ?? '', t);
+        const p = Math.min(1, Math.max(0, (t - a) / Math.max(0.01, b - a)));
+        const diag = es.diagram ?? {
+          mode: 'diagram',
+          title: es.sign_title ?? SPEC.title,
+          subtitle: es.sign_sub ?? '',
+        };
+        f.world.update(es.scene, es.prop_state ?? es.prop ?? 'default', diag, p, t, currentWord(t));
         for (const ap of es.actors) {
           f.put(
             ap.who,

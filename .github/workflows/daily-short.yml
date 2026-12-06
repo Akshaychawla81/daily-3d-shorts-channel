@@ -50,6 +50,24 @@ jobs:
             echo "has_mp4=false" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Set up Node (for TypeScript validation)
+        if: steps.queue.outputs.has_mp4 == 'false'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Cache Node dependencies & Remotion browser
+        id: prep-node-cache
+        if: steps.queue.outputs.has_mp4 == 'false'
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: akkii-node-linux-v1-${{ hashFiles('package-lock.json') }}
+
+      - name: Install Node dependencies
+        if: steps.queue.outputs.has_mp4 == 'false' && steps.prep-node-cache.outputs.cache-hit != 'true'
+        run: npm ci --no-audit --no-fund
+
       - name: Set up Python
         if: steps.queue.outputs.has_mp4 == 'false'
         uses: actions/setup-python@v5
@@ -98,6 +116,7 @@ jobs:
           retention-days: 1
           path: |
             src/films/episode/episode.json
+            src/films/episode/customProp.ts
             src/films/episode/script.txt
             src/films/episode/words.json
             src/films/episode/sound.json

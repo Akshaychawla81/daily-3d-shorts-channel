@@ -72,6 +72,17 @@ def prepare_episode(topic: str, kpy: str, wpy: str) -> dict:
     run([wpy, "-I", str(ROOT / "scripts" / "words.py"), "--film", "episode"])
     run([wpy, "-I", str(ROOT / "scripts" / "synth_audio.py"), "--film", "episode"])
 
+    words = json.loads((ROOT / "src" / "films" / "episode" / "words.json").read_text(encoding="utf-8"))
+    word_set = {w["w"] for w in words}
+    valid_events = []
+    for ev in ep.get("sfx", []):
+        tok = str(ev[1])
+        if tok not in word_set and "-" in tok and tok.split("-")[0] in word_set:
+            ev = [ev[0], tok.split("-")[0], *ev[2:]]
+            tok = ev[1]
+        if tok in word_set:
+            valid_events.append(ev)
+
     sound_json = {
         "end": "last+0.45",
         "music": "music.mp3",
@@ -79,11 +90,9 @@ def prepare_episode(topic: str, kpy: str, wpy: str) -> dict:
         "bed_under": 21,
         "lufs": -14.1,
         "ceiling_db": -1.0,
-        "events": ep.get("sfx", []),
+        "events": valid_events,
     }
     (ROOT / "src" / "films" / "episode" / "sound.json").write_text(json.dumps(sound_json, indent=2), encoding="utf-8")
-
-    words = json.loads((ROOT / "src" / "films" / "episode" / "words.json").read_text(encoding="utf-8"))
     duration = float(words[-1]["e"]) + 0.45 if words else 10.0
     total_frames = max(1, round(duration * 30))
 
