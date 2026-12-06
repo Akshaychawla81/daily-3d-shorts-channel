@@ -1,5 +1,6 @@
-// Akkii Clips 2.5D Canvas Engine: Sunlit Ochre & Cobalt cel-shaded chibi engineers,
-// 2.5D perspective primitives, parallax sets, dynamic diagram boards, VFX & word captions.
+// Akkii Clips 2.5D Bright Studio Canvas Engine:
+// Bright sunlit backgrounds, volumetric studio light beams, magnifying cutaway lenses,
+// 2.5D perspective wheels/boxes, expressive chibi engineers, and word-synced captions.
 export const W = 1080;
 export const H = 1920;
 
@@ -7,28 +8,32 @@ export let ctx = null;
 export function setCtx(c) { ctx = c; }
 
 export const C = {
-  ochre: '#e9c46a',
-  ochreDark: '#c99e3e',
-  cobalt: '#1d3557',
-  cobaltMid: '#2c4c7c',
-  chalk: '#f4f1de',
-  terra: '#d65a31',
-  terraDark: '#a63e1c',
-  ink: '#141016',
-  teal: '#2ec4b6',
-  red: '#c1121f',
-  gold: '#ffd166',
-  wood: '#8c5a32',
-  woodDark: '#5b391e',
-  wallTop: '#d7be82',
-  wallBot: '#c5a562',
-  steel: '#9aa5b4',
-  steelDark: '#4f5d70',
-  grass: '#6a994e',
-  skyTop: '#7cb5d9',
-  skyBot: '#f4e8ce',
-  skin: '#f6dec2',
-  blush: '#ef8f86',
+  ochre: '#f4c552',
+  ochreDark: '#d49a2a',
+  cobalt: '#234678',
+  cobaltMid: '#3665a3',
+  chalk: '#fffdf7',
+  cream: '#fbf4e2',
+  terra: '#eb6a3d',
+  terraDark: '#b8431b',
+  ink: '#18141c',
+  teal: '#1db5a6',
+  tealLight: '#e3faf7',
+  red: '#e03131',
+  redLight: '#ffe8e8',
+  gold: '#ffd43b',
+  wood: '#b07846',
+  woodDark: '#7a4d26',
+  wallTop: '#fff9eb',
+  wallBot: '#f5e4bc',
+  steel: '#b8c4d4',
+  steelDark: '#5b6b82',
+  grass: '#7ec850',
+  grassDark: '#5ea337',
+  skyTop: '#7cc6fe',
+  skyBot: '#fff9e6',
+  skin: '#fde4c8',
+  blush: '#ff9b94',
 };
 
 export const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -55,7 +60,6 @@ export function wordAt(t) {
   return '';
 }
 
-// Inked drawing helpers
 export function rr(x, y, w, h, r = 14) {
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, r);
@@ -64,9 +68,9 @@ export function fillStroke(fill, lw = 6, stroke = C.ink) {
   if (fill) { ctx.fillStyle = fill; ctx.fill(); }
   if (lw > 0) { ctx.lineWidth = lw; ctx.strokeStyle = stroke; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke(); }
 }
-export function shadowEllipse(cx, cy, rx, ry, alpha = 0.25) {
+export function shadowEllipse(cx, cy, rx, ry, alpha = 0.18) {
   ctx.save();
-  ctx.fillStyle = `rgba(20,16,22,${alpha})`;
+  ctx.fillStyle = `rgba(24,20,28,${alpha})`;
   ctx.beginPath();
   ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
   ctx.fill();
@@ -92,7 +96,34 @@ export function bigText(txt, x, y, size = 76, fill = C.chalk, rot = 0, sc = 1) {
   ctx.restore();
 }
 
-// 2.5D perspective projection & inked cel-shaded 3D shapes
+// Soft studio spotlight cone + warm radial glow
+export function sunGlow(cx = 540, cy = 680, r = 620, alpha = 0.35, col = '#fff8dc') {
+  ctx.save();
+  const g = ctx.createRadialGradient(cx, cy, 10, cx, cy, r);
+  g.addColorStop(0, col);
+  g.addColorStop(1, 'rgba(255,248,220,0)');
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+  ctx.restore();
+}
+
+export function spotlight(topX = 540, botX = 540, botW = 460, alpha = 0.22) {
+  ctx.save();
+  const g = ctx.createLinearGradient(topX, 0, botX, 1180);
+  g.addColorStop(0, `rgba(255,253,235,${alpha})`);
+  g.addColorStop(1, 'rgba(255,253,235,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(topX - 90, 0);
+  ctx.lineTo(topX + 90, 0);
+  ctx.lineTo(botX + botW, 1220);
+  ctx.lineTo(botX - botW, 1220);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
 export function proj(x, y, z, cx = 540, cy = 980, focal = 720) {
   const dz = Math.max(120, focal + z);
   const k = focal / dz;
@@ -108,10 +139,8 @@ export function box25(x, y, z, w, h, d, topCol, frontCol, sideCol, camCx = 540, 
 
   ctx.save();
   ctx.lineJoin = 'round';
-  ctx.lineWidth = 4;
   ctx.strokeStyle = C.ink;
 
-  // Top face
   ctx.beginPath();
   ctx.moveTo(x0, y0);
   ctx.lineTo(x0 + sdx, y0 + sdy);
@@ -120,7 +149,6 @@ export function box25(x, y, z, w, h, d, topCol, frontCol, sideCol, camCx = 540, 
   ctx.closePath();
   fillStroke(topCol, 4);
 
-  // Side face
   ctx.beginPath();
   const sx = sdx >= 0 ? x0 + sw : x0;
   ctx.moveTo(sx, y0);
@@ -130,34 +158,32 @@ export function box25(x, y, z, w, h, d, topCol, frontCol, sideCol, camCx = 540, 
   ctx.closePath();
   fillStroke(sideCol, 4);
 
-  // Front face
   ctx.beginPath();
   ctx.rect(x0, y0, sw, sh);
   fillStroke(frontCol, 4);
   ctx.restore();
 }
 
-// 2.5D tapered cylinder/cone wheel oriented horizontally (left/right facing)
+// 2.5D tapered cylinder/cone wheel with crisp sunlit highlight & rim shading
 export function wheel25(cx, cy, rOuter, rInner, width, angle = 0, facing = 1, col = C.ochre, rimCol = C.cobalt, flangeR = 0) {
   ctx.save();
   ctx.translate(cx, cy);
-  const squish = 0.42; // 2.5D foreshortening
+  const squish = 0.44;
   const dx = facing * width;
 
-  // Inner flange (if any, sits on inside edge)
   if (flangeR > 0) {
     ctx.beginPath();
     ctx.ellipse(-dx * 0.52, 0, flangeR * squish, flangeR, 0, 0, Math.PI * 2);
-    fillStroke(C.steelDark, 5);
+    fillStroke(C.steel, 5);
   }
 
-  // Barrel frustum connecting back ellipse (-dx*0.4) to front ellipse (+dx*0.4)
   const xBack = -dx * 0.42;
   const xFront = dx * 0.42;
   const grad = ctx.createLinearGradient(0, -Math.max(rOuter, rInner), 0, Math.max(rOuter, rInner));
-  grad.addColorStop(0, col);
-  grad.addColorStop(0.55, col);
-  grad.addColorStop(1, C.ink);
+  grad.addColorStop(0, C.chalk);
+  grad.addColorStop(0.28, col);
+  grad.addColorStop(0.75, col);
+  grad.addColorStop(1, C.steelDark);
 
   ctx.beginPath();
   ctx.moveTo(xBack, -rInner);
@@ -168,13 +194,12 @@ export function wheel25(cx, cy, rOuter, rInner, width, angle = 0, facing = 1, co
   ctx.closePath();
   fillStroke(grad, 5);
 
-  // Front cap face + rotating spokes so spin is unmistakable!
   ctx.beginPath();
   ctx.ellipse(xFront, 0, rOuter * squish, rOuter, 0, 0, Math.PI * 2);
   fillStroke(rimCol, 5);
 
   ctx.strokeStyle = C.chalk;
-  ctx.lineWidth = 4;
+  ctx.lineWidth = 4.5;
   for (let i = 0; i < 4; i++) {
     const a = angle + (i * Math.PI) / 2;
     ctx.beginPath();
@@ -183,16 +208,16 @@ export function wheel25(cx, cy, rOuter, rInner, width, angle = 0, facing = 1, co
     ctx.stroke();
   }
   ctx.beginPath();
-  ctx.ellipse(xFront, 0, rOuter * squish * 0.28, rOuter * 0.28, 0, 0, Math.PI * 2);
-  fillStroke(C.ochre, 4);
+  ctx.ellipse(xFront, 0, rOuter * squish * 0.3, rOuter * 0.3, 0, 0, Math.PI * 2);
+  fillStroke(C.gold, 4);
   ctx.restore();
 }
 
-export function arrow25(x1, y1, x2, y2, col = C.terra, label = '', lw = 10) {
+export function arrow25(x1, y1, x2, y2, col = C.terra, label = '', lw = 11) {
   const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy);
   if (len < 6) return;
   const ux = dx / len, uy = dy / len;
-  const hw = 22, hl = 32;
+  const hw = 22, hl = 34;
   ctx.save();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
@@ -210,7 +235,7 @@ export function arrow25(x1, y1, x2, y2, col = C.terra, label = '', lw = 10) {
   ctx.closePath();
   fillStroke(col, 5);
 
-  if (label) bigText(label, (x1 + x2) / 2, (y1 + y2) / 2 - 36, 36, C.chalk);
+  if (label) bigText(label, (x1 + x2) / 2, (y1 + y2) / 2 - 38, 36, C.chalk);
   ctx.restore();
 }
 
@@ -220,13 +245,13 @@ export function tag(txt, x, y, tx, ty, sc = 1, col = C.ochre) {
   ctx.strokeStyle = C.ink;
   ctx.lineWidth = 6;
   ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(tx, ty); ctx.stroke();
-  ctx.beginPath(); ctx.arc(tx, ty, 10 * sc, 0, Math.PI * 2); fillStroke(col, 4);
+  ctx.beginPath(); ctx.arc(tx, ty, 11 * sc, 0, Math.PI * 2); fillStroke(col, 4);
 
   ctx.translate(x, y);
   ctx.scale(sc, sc);
-  ctx.font = '900 40px Inter, sans-serif';
-  const pw = ctx.measureText(txt).width + 48;
-  rr(-pw / 2, -34, pw, 68, 16);
+  ctx.font = '900 36px Inter, sans-serif';
+  const pw = ctx.measureText(txt).width + 46;
+  rr(-pw / 2, -32, pw, 64, 16);
   fillStroke(col, 6);
   ctx.fillStyle = C.ink;
   ctx.textAlign = 'center';
@@ -235,10 +260,24 @@ export function tag(txt, x, y, tx, ty, sc = 1, col = C.ochre) {
   ctx.restore();
 }
 
+// Thermal friction / danger glow
+export function heatGlow(x, y, power = 1, t = 0) {
+  if (power <= 0.02) return;
+  ctx.save();
+  const r = (75 + Math.sin(t * 24) * 14) * power;
+  const g = ctx.createRadialGradient(x, y, 4, x, y, r);
+  g.addColorStop(0, 'rgba(255,212,59,0.92)');
+  g.addColorStop(0.5, 'rgba(235,106,61,0.55)');
+  g.addColorStop(1, 'rgba(224,49,49,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
 export function sparks(x, y, t, count = 8, radius = 90, col = C.gold) {
   ctx.save();
   for (let i = 0; i < count; i++) {
-    const ph = (t * 2.6 + i / count) % 1;
+    const ph = (t * 2.8 + i / count) % 1;
     const a = (i / count) * Math.PI * 2 + Math.sin(t * 9 + i) * 0.3;
     const d = 14 + ph * radius;
     const sz = (1 - ph) * 14 + 4;
@@ -257,11 +296,11 @@ export function sparks(x, y, t, count = 8, radius = 90, col = C.gold) {
 export function speedLines(cx = 540, cy = 860, strength = 1, t = 0) {
   if (strength <= 0.02) return;
   ctx.save();
-  ctx.globalAlpha = 0.45 * strength;
+  ctx.globalAlpha = 0.5 * strength;
   ctx.strokeStyle = C.chalk;
   for (let i = 0; i < 24; i++) {
     const a = (i / 24) * Math.PI * 2 + Math.floor(t * 20) * 0.13;
-    const r0 = 320 + rnd(i) * 180;
+    const r0 = 330 + rnd(i) * 170;
     const r1 = 980;
     ctx.lineWidth = 3 + rnd(i + 9) * 6;
     ctx.beginPath();
@@ -272,34 +311,81 @@ export function speedLines(cx = 540, cy = 860, strength = 1, t = 0) {
   ctx.restore();
 }
 
-// Parallax Workshop / Outdoor / Lab Backgrounds + Top Diagram Board
+// Circular magnifying glass / zoom-in physics lens
+export function lens(cx, cy, r = 135, tx = null, ty = null, title = '', pop = 1, drawInside = null) {
+  if (pop <= 0.02) return;
+  ctx.save();
+  if (tx !== null && ty !== null) {
+    ctx.strokeStyle = C.ink;
+    ctx.lineWidth = 7;
+    ctx.setLineDash([12, 10]);
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(tx, ty); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.beginPath(); ctx.arc(tx, ty, 12 * pop, 0, Math.PI * 2); fillStroke(C.gold, 4);
+  }
+  ctx.translate(cx, cy);
+  ctx.scale(pop, pop);
+
+  // Drop shadow
+  ctx.fillStyle = 'rgba(24,20,28,0.18)';
+  ctx.beginPath(); ctx.arc(10, 14, r + 8, 0, Math.PI * 2); ctx.fill();
+
+  // Clipped interior illustration
+  ctx.save();
+  ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.fillStyle = C.chalk;
+  ctx.fill();
+  ctx.clip();
+  if (drawInside) drawInside(r);
+  // Subtle glass reflection
+  ctx.fillStyle = 'rgba(255,255,255,0.22)';
+  ctx.beginPath(); ctx.ellipse(-r * 0.35, -r * 0.42, r * 0.55, r * 0.22, -0.5, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+
+  // Crisp magnifier frame
+  ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.lineWidth = 12; ctx.strokeStyle = C.ink; ctx.stroke();
+  ctx.lineWidth = 5; ctx.strokeStyle = C.ochre; ctx.stroke();
+
+  if (title) {
+    ctx.font = '900 26px Inter, sans-serif';
+    const tw = ctx.measureText(title).width + 30;
+    rr(-tw / 2, r - 18, tw, 40, 12); fillStroke(C.gold, 4);
+    ctx.fillStyle = C.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(title, 0, r + 3);
+  }
+  ctx.restore();
+}
+
+// Bright Sunlit Studio Backgrounds
 export function bgWorkshop(parX = 0, parY = 0) {
   const g = ctx.createLinearGradient(0, 0, 0, H);
   g.addColorStop(0, C.wallTop);
   g.addColorStop(0.62, C.wallBot);
-  g.addColorStop(0.62, C.woodDark);
-  g.addColorStop(1, '#3b2412');
+  g.addColorStop(0.62, '#9a683a');
+  g.addColorStop(1, '#6f4623');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, H);
 
-  // Parallax brick accent & wainscoting
+  sunGlow(540, 620, 680, 0.5, '#ffffff');
+  spotlight(540, 540, 500, 0.26);
+
   ctx.save();
   ctx.translate(-parX * 0.35, -parY * 0.35);
-  ctx.fillStyle = C.terra;
-  for (const [bx, by] of [[780, 120], [860, 120], [820, 165], [140, 210]]) {
-    rr(bx, by, 72, 34, 4); fillStroke(C.terra, 4);
+  for (const [bx, by] of [[810, 480], [886, 480], [110, 510]]) {
+    rr(bx, by, 72, 34, 6); fillStroke('#f09d7c', 4);
   }
-  ctx.fillStyle = C.cobalt;
-  ctx.fillRect(-100, 920, W + 200, 220);
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 8;
-  ctx.strokeRect(-100, 920, W + 200, 220);
+  // Cheerful bright slate-blue wainscoting instead of dark navy
+  ctx.fillStyle = '#d7e6f7';
+  ctx.fillRect(-100, 910, W + 200, 230);
+  ctx.strokeStyle = C.ink; ctx.lineWidth = 7;
+  ctx.strokeRect(-100, 910, W + 200, 230);
   ctx.restore();
 
-  // Foreground workbench with 2.5D thickness
+  // Warm sunlit workbench
   ctx.save();
   ctx.translate(-parX * 0.75, -parY * 0.75);
-  box25(0, 220, 0, 960, 44, 180, '#a86e3e', C.wood, C.woodDark, 540, 980, 0);
-  // Workbench legs
+  box25(0, 220, 0, 960, 46, 180, '#d89b62', C.wood, C.woodDark, 540, 980, 0);
   ctx.fillStyle = C.woodDark;
   ctx.strokeStyle = C.ink; ctx.lineWidth = 6;
   for (const lx of [140, 900]) {
@@ -310,95 +396,132 @@ export function bgWorkshop(parX = 0, parY = 0) {
 }
 
 export function bgOutdoor(parX = 0, parY = 0, t = 0) {
-  const g = ctx.createLinearGradient(0, 0, 0, 1180);
+  const g = ctx.createLinearGradient(0, 0, 0, 1140);
   g.addColorStop(0, C.skyTop);
+  g.addColorStop(0.65, '#bae2ff');
   g.addColorStop(1, C.skyBot);
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, H);
 
-  // Clouds
+  // Warm sun + rays
+  sunGlow(920, 180, 420, 0.55, '#fff3b0');
+
   ctx.save();
   ctx.translate(-parX * 0.25, -parY * 0.25);
   for (let i = 0; i < 4; i++) {
     const cx = ((220 + i * 280 + t * 18) % 1300) - 100;
-    const cy = 150 + (i % 2) * 90;
-    ctx.fillStyle = 'rgba(244,241,222,0.85)';
+    const cy = 170 + (i % 2) * 85;
+    ctx.fillStyle = 'rgba(255,255,255,0.92)';
     ctx.beginPath(); ctx.arc(cx, cy, 48, 0, Math.PI * 2); ctx.arc(cx + 48, cy - 12, 58, 0, Math.PI * 2); ctx.arc(cx + 100, cy, 44, 0, Math.PI * 2); ctx.fill();
   }
   ctx.restore();
 
-  // Rolling ground + foreground grass/stage
+  // Bright rolling sunlit meadow
   ctx.fillStyle = C.grass;
-  ctx.fillRect(0, 1080, W, H - 1080);
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 8;
-  ctx.beginPath(); ctx.moveTo(0, 1080); ctx.lineTo(W, 1080); ctx.stroke();
+  ctx.fillRect(0, 1070, W, H - 1070);
+  ctx.fillStyle = C.grassDark;
+  ctx.fillRect(0, 1260, W, H - 1260);
+  ctx.strokeStyle = C.ink; ctx.lineWidth = 7;
+  ctx.beginPath(); ctx.moveTo(0, 1070); ctx.lineTo(W, 1070); ctx.stroke();
 
   ctx.save();
   ctx.translate(-parX * 0.75, -parY * 0.75);
-  box25(0, 200, 0, 940, 56, 200, '#728399', C.steelDark, '#333d4b', 540, 980, 0);
+  box25(0, 200, 0, 940, 56, 200, '#dbe4ee', C.steel, C.steelDark, 540, 980, 0);
   ctx.restore();
 }
 
 export function bgLab(parX = 0, parY = 0) {
-  ctx.fillStyle = C.cobalt;
+  // Bright airy cyan-cream physics studio (instead of dark heavy navy!)
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#eef7ff');
+  g.addColorStop(0.65, '#d9ecff');
+  g.addColorStop(1, '#c3d9ee');
+  ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, H);
-  ctx.strokeStyle = 'rgba(244,241,222,0.08)';
+
+  ctx.strokeStyle = 'rgba(35,70,120,0.09)';
   ctx.lineWidth = 2;
   for (let x = 0; x < W; x += 64) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 1200); ctx.stroke(); }
   for (let y = 0; y < 1200; y += 64) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
 
-  ctx.fillStyle = '#334257';
+  sunGlow(540, 580, 620, 0.55, '#ffffff');
+  spotlight(540, 540, 480, 0.25);
+
+  ctx.fillStyle = '#c8daec';
   ctx.fillRect(0, 1180, W, H - 1180);
   ctx.save();
   ctx.translate(-parX * 0.75, -parY * 0.75);
-  box25(0, 210, 0, 940, 52, 190, '#6a7c93', C.steelDark, '#2b3445', 540, 980, 0);
+  box25(0, 210, 0, 940, 52, 190, '#ffffff', '#dde7f2', C.steel, 540, 980, 0);
   ctx.restore();
 }
 
-// Top-center Blueprint Diagram Board (fits cleanly at y = 90..430 above characters & props)
-export function board({ mode = 'diagram', title = '', sub = '', left = '', right = '', callout = '', pop = 1 } = {}) {
+// Bright Crisp Explanatory Diagram Card (top zone y=70..430) with optional inline custom vector diagram!
+export function board({ mode = 'diagram', title = '', sub = '', left = '', right = '', callout = '', pop = 1, drawGraphic = null } = {}) {
   if (pop <= 0.01) return;
   ctx.save();
   ctx.translate(540, 255);
   ctx.scale(pop, pop);
-  rr(-460, -165, 920, 330, 22);
-  fillStroke(C.cobalt, 10);
 
-  // Grid inside board
-  ctx.strokeStyle = 'rgba(244,241,222,0.09)';
+  // Card shadow + clean bright ivory panel
+  ctx.fillStyle = 'rgba(24,20,28,0.16)';
+  rr(-452, -155, 920, 330, 24); ctx.fill();
+  rr(-460, -165, 920, 330, 24);
+  fillStroke(C.chalk, 9);
+
+  // Subtle light blueprint grid
+  ctx.strokeStyle = 'rgba(35,70,120,0.07)';
   ctx.lineWidth = 2;
   for (let gx = -410; gx <= 410; gx += 68) { ctx.beginPath(); ctx.moveTo(gx, -155); ctx.lineTo(gx, 155); ctx.stroke(); }
   for (let gy = -110; gy <= 110; gy += 55) { ctx.beginPath(); ctx.moveTo(-450, gy); ctx.lineTo(450, gy); ctx.stroke(); }
 
-  if (mode === 'alert') {
-    rr(-438, -144, 876, 86, 12);
-    fillStroke(C.red, 0);
-  }
+  // Header pill (crimson for alert, cobalt for info)
+  rr(-438, -146, 876, 80, 14);
+  fillStroke(mode === 'alert' ? C.red : C.cobalt, 0);
+
   ctx.fillStyle = C.chalk;
-  ctx.font = '900 50px Inter, sans-serif';
+  ctx.font = '900 44px Inter, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(String(title).toUpperCase().slice(0, 26), 0, -100);
+  const fitText = (text, maxW, maxPt) => {
+    let pt = maxPt;
+    ctx.font = `900 ${pt}px Inter, sans-serif`;
+    while (pt > 20 && ctx.measureText(text).width > maxW) {
+      pt -= 2;
+      ctx.font = `900 ${pt}px Inter, sans-serif`;
+    }
+    return pt;
+  };
+  const titleStr = String(title).toUpperCase();
+  fitText(titleStr, 830, 44);
+  ctx.fillText(titleStr, 0, -105);
 
-  if (mode === 'compare' || (left && right)) {
-    rr(-420, -34, 370, 130, 14); fillStroke(C.red, 5, C.chalk);
-    rr(50, -34, 370, 130, 14); fillStroke(C.teal, 5, C.chalk);
-    ctx.fillStyle = C.chalk; ctx.font = '900 34px Inter, sans-serif';
-    ctx.fillText('✗ ' + left.toUpperCase().slice(0, 16), -235, 32);
-    ctx.fillText('✓ ' + right.toUpperCase().slice(0, 16), 235, 32);
-    ctx.beginPath(); ctx.arc(0, 32, 32, 0, Math.PI * 2); fillStroke(C.ochre, 5);
-    ctx.fillStyle = C.ink; ctx.font = '900 26px Inter, sans-serif';
-    ctx.fillText('VS', 0, 34);
+  if (drawGraphic) {
+    drawGraphic();
+  } else if (mode === 'compare' || (left && right)) {
+    rr(-420, -40, 370, 128, 16); fillStroke(C.redLight, 5, C.red);
+    rr(50, -40, 370, 128, 16); fillStroke(C.tealLight, 5, C.teal);
+    const lStr = '✗ ' + left.toUpperCase();
+    const rStr = '✓ ' + right.toUpperCase();
+    ctx.fillStyle = C.red; fitText(lStr, 330, 32);
+    ctx.fillText(lStr, -235, 25);
+    ctx.fillStyle = '#0d7a70'; fitText(rStr, 330, 32);
+    ctx.fillText(rStr, 235, 25);
+    ctx.beginPath(); ctx.arc(0, 25, 32, 0, Math.PI * 2); fillStroke(C.gold, 5);
+    ctx.fillStyle = C.ink; ctx.font = '900 25px Inter, sans-serif';
+    ctx.fillText('VS', 0, 27);
   } else if (sub) {
-    ctx.fillStyle = C.ochre;
-    ctx.font = '900 40px Inter, sans-serif';
-    ctx.fillText(String(sub).toUpperCase().slice(0, 30), 0, 18);
+    ctx.fillStyle = C.cobalt;
+    const subStr = String(sub).toUpperCase();
+    fitText(subStr, 830, 36);
+    ctx.fillText(subStr, 0, 18);
   }
 
   if (callout) {
-    rr(-290, 92, 580, 52, 12); fillStroke(C.ochre, 4);
-    ctx.fillStyle = C.ink; ctx.font = '900 28px Inter, sans-serif';
-    ctx.fillText(String(callout).toUpperCase().slice(0, 32), 0, 118);
+    rr(-340, 96, 680, 52, 14); fillStroke(C.gold, 4);
+    ctx.fillStyle = C.ink;
+    const callStr = String(callout).toUpperCase();
+    fitText(callStr, 640, 27);
+    ctx.fillText(callStr, 0, 122);
   }
   ctx.restore();
 }
@@ -422,13 +545,12 @@ export function engineer({
   const breath = Math.sin(t * 2.8 + (isHero ? 0 : 1.7)) * 0.025;
   const blink = (t + (isHero ? 0.4 : 1.9)) % 3.2 < 0.09;
 
-  shadowEllipse(x, y + 6, 86 * s, 22 * s, 0.28);
+  shadowEllipse(x, y + 6, 86 * s, 22 * s, 0.2);
 
   ctx.save();
   ctx.translate(x, y);
   ctx.scale((flip ? -1 : 1) * s * squashX, s * (squashY + breath));
 
-  // Legs
   ctx.strokeStyle = C.ink;
   ctx.lineWidth = 14;
   ctx.lineCap = 'round';
@@ -437,19 +559,15 @@ export function engineer({
     rr(lx - 18, -14, 38, 16, 8); fillStroke(C.ink, 0);
   }
 
-  // Torso (cobalt coat for Hero, ochre waistcoat for Skeptic)
   rr(-62, -210, 124, 140, 26);
   fillStroke(isHero ? C.cobalt : C.ochre, 8);
-  // White collar V
   ctx.beginPath();
   ctx.moveTo(-24, -208); ctx.lineTo(0, -135); ctx.lineTo(24, -208); ctx.closePath();
   fillStroke(C.chalk, 5);
   if (isHero) {
-    // Terracotta apron
     rr(-46, -130, 92, 60, 10); fillStroke(C.terra, 5);
   }
 
-  // Arms (smooth bezier arms with gloved hands)
   const drawArm = (side, ang) => {
     ctx.save();
     ctx.translate(side * 58, -182);
@@ -464,7 +582,6 @@ export function engineer({
   drawArm(-1, armL);
   drawArm(1, armR);
 
-  // Chibi rounded square head
   const headBob = Math.sin(t * 2.8 + (isHero ? 0 : 1.7)) * 3;
   ctx.save();
   ctx.translate(0, -295 + headBob);
@@ -472,12 +589,10 @@ export function engineer({
   rr(-98, -86, 196, 172, 68);
   fillStroke(C.skin, 9);
 
-  // Hair / sideburns
   ctx.fillStyle = isHero ? '#4a2d1b' : '#5e3f28';
   ctx.beginPath(); ctx.arc(-78, -28, 30, 0, Math.PI * 2); fillStroke(ctx.fillStyle, 6);
   ctx.beginPath(); ctx.arc(78, -28, 30, 0, Math.PI * 2); fillStroke(ctx.fillStyle, 6);
 
-  // Cheeks & Mustache
   if (isHero) {
     ctx.fillStyle = C.blush;
     ctx.globalAlpha = 0.55;
@@ -486,7 +601,6 @@ export function engineer({
     ctx.globalAlpha = 1;
   }
 
-  // Eyes & eyebrows
   for (const ex of [-34, 34]) {
     if (blink || face === 'laugh') {
       ctx.strokeStyle = C.ink; ctx.lineWidth = 6;
@@ -507,14 +621,12 @@ export function engineer({
     ctx.restore();
   }
 
-  // Mustache for skeptic
   if (!isHero) {
     ctx.fillStyle = '#4a2d1b';
     ctx.beginPath(); ctx.ellipse(-18, 22, 22, 10, -0.2, 0, Math.PI * 2); fillStroke('#4a2d1b', 4);
     ctx.beginPath(); ctx.ellipse(18, 22, 22, 10, 0.2, 0, Math.PI * 2); fillStroke('#4a2d1b', 4);
   }
 
-  // Mouth (animated lip-sync if talk=true)
   const talkOpen = talk ? Math.abs(Math.sin(t * 22)) : 0;
   if (face === 'shock' || talkOpen > 0.45) {
     ctx.beginPath(); ctx.ellipse(0, 42, 16, 12 + talkOpen * 8, 0, 0, Math.PI * 2); fillStroke('#7b222a', 5);
@@ -524,7 +636,6 @@ export function engineer({
     ctx.beginPath(); ctx.moveTo(-16, 40); ctx.lineTo(16, 38); ctx.strokeStyle = C.ink; ctx.lineWidth = 6; ctx.stroke();
   }
 
-  // Hat / Goggles
   if (isHero) {
     rr(-102, -98, 204, 34, 14); fillStroke('#3c2618', 7);
     for (const gx of [-34, 34]) {
@@ -541,7 +652,6 @@ export function engineer({
   ctx.restore();
 }
 
-// One-word Inter Black Captions synced to words.json
 let caps = [];
 export function buildCaptions(words) {
   const merged = [];
@@ -584,7 +694,7 @@ export function drawCaption(t) {
   ctx.strokeStyle = C.ink;
   ctx.strokeText(c.txt, 0, 6);
   ctx.strokeText(c.txt, 0, 0);
-  ctx.fillStyle = c.hi ? C.ochre : C.chalk;
+  ctx.fillStyle = c.hi ? C.gold : C.chalk;
   ctx.fillText(c.txt, 0, 0);
   ctx.restore();
 }

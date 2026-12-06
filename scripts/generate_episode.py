@@ -131,12 +131,14 @@ Already used topics (DO NOT REPEAT): {json.dumps(past)}
 Return ONLY ONE valid JSON object containing episode metadata (`script`, `sfx`, etc.) AND complete bespoke JavaScript module code (`shots_25d_js`) for `canvas25d/src/shots.js` that animates the EXACT physical subject and words spoken!
 
 Available helpers inside `canvas25d/src/core.js` (imported via `import * as K from './core.js';` and `import {{ ctx, C, clamp, lerp, seg, eo, ei, eio, eob, rnd, Wd, wordAt, bigText }} from './core.js';`):
-- Backgrounds (with 3-layer parallax + foreground stage/workbench at y~1080):
+- Bright Sunlit Backgrounds (3-layer parallax + studio spotlights + warm floor/workbench at y~1080):
   - `K.bgWorkshop(parX, parY)`
   - `K.bgOutdoor(parX, parY, t)`
   - `K.bgLab(parX, parY)`
-- Top explanatory blueprint diagram board (fits cleanly at y=90..430, never overlaps characters/props):
-  - `K.board({{ mode: 'diagram'|'compare'|'alert', title, sub, left, right, callout, pop }})` (use `compare` with `left` vs `right` for `VS` comparisons, `alert` for danger/failure beats!)
+- Top explanatory ivory diagram card (fits cleanly at y=70..430, supports custom inline vector graphics via `drawGraphic`!):
+  - `K.board({{ mode: 'diagram'|'compare'|'alert', title, sub, left, right, callout, pop, drawGraphic }})` (when providing `drawGraphic() {{ ... }}`, origin `(0,0)` is center of the white card: `x in [-410, 410]`, `y in [-45, 80]`)
+- Magnifying Cutaway Lens (CRITICAL for self-explanatory close-ups of invisible physics — stresses, gaps, heat, friction, cross-sections!):
+  - `K.lens(cx, cy, r, targetX, targetY, 'ZOOM TITLE', pop, (r) => {{ /* draw zoomed cross-section inside (0,0) */ }})`
 - Expressive chibi engineers (`who: 'hero'|'skeptic'`):
   - `K.engineer({{ who, x, y: 1120, s: 0.95, face: 'neutral'|'determined'|'laugh'|'shock'|'worried'|'smug', armL, armR, talk: true|false, t }})`
   - Keep Hero near `x=185` and Skeptic near `x=895` so the center (`x=340..740`, `y=650..1080`) showcases the animated 2.5D physical mechanism!
@@ -145,15 +147,14 @@ Available helpers inside `canvas25d/src/core.js` (imported via `import * as K fr
   - `K.wheel25(cx, cy, rOuter, rInner, width, angle, facing, col, rimCol, flangeR)` — 2.5D rotating cylinder (`rOuter===rInner`) or tapered cone (`rOuter!==rInner`)
   - `K.arrow25(x1, y1, x2, y2, col, label, lw)`
   - `K.tag(txt, x, y, tx, ty, sc, col)`
-  - `K.sparks(x, y, t, count, radius, col)`
-  - `K.speedLines(cx, cy, strength, t)`
+  - `K.heatGlow(x, y, power, t)`, `K.sparks(x, y, t, count, radius, col)`, `K.speedLines(cx, cy, strength, t)`, `K.sunGlow(...)`, `K.spotlight(...)`
   - `K.rr(x, y, w, h, r)`, `K.fillStroke(fill, lw, stroke)`
-- Colors `C`: `C.ochre`, `C.cobalt`, `C.cobaltMid`, `C.chalk`, `C.terra`, `C.terraDark`, `C.ink`, `C.teal`, `C.red`, `C.gold`, `C.wood`, `C.steel`, `C.steelDark`.
+- Colors `C`: `C.ochre`, `C.cobalt`, `C.cobaltMid`, `C.chalk`, `C.cream`, `C.terra`, `C.terraDark`, `C.ink`, `C.teal`, `C.tealLight`, `C.red`, `C.redLight`, `C.gold`, `C.wood`, `C.steel`, `C.steelDark`.
 - Word timing: `Wd('word', 0)` gives the exact start second of any word in `script`! Always guard monotonic shot cuts (e.g. `at: Math.max(prev + 1.5, Wd('word', 0) - 0.12)`). Never use hyphenated words in `Wd()` or `sfx`.
 
-Story requirements:
+Story & Visual-First Requirements (MUTE-PROOF EXPLANATION):
 1. Script: 195-235 words, 5 beats (Hook -> Skeptic Myth -> Naive Failure -> Secret Mechanism Twist -> Memorable Payoff). Zero CTAs.
-2. Provide 7 to 9 distinct visual shots in `shots_25d_js`, where EVERY shot draws custom, unmistakable 2.5D geometry matching that exact beat's physics and spoken words (no generic circles/boxes — draw the actual bridge expansion joints, tuned mass damper pendulum inside skyscraper, curved dam arches, train wheels, etc.) + callouts, force arrows, sparks, and dynamic `K.board(...)` comparisons!
+2. Provide 7 to 9 distinct visual shots in `shots_25d_js`. Design EVERY frame so someone watching with the SOUND MUTED immediately understands the physics: draw custom 2.5D hardware, live force bars/meters or comparisons inside `K.board(..., drawGraphic)`, and at least 2 `K.lens(...)` magnifying zoom cutaways showing how the failure and solution actually work inside!
 3. Captions render automatically at `y=1410` — keep all characters, diagrams, and props above `y=1240`!
 
 JSON schema:
