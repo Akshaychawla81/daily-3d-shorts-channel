@@ -130,12 +130,10 @@ export function proj(x, y, z, cx = 540, cy = 980, focal = 720) {
   return { x: cx + x * k, y: cy + y * k, k };
 }
 
-export function box25(x, y, z, w, h, d, topCol, frontCol, sideCol, camCx = 540, camCy = 980, sideView = 0.25) {
+export function box25(cx, cy, w, h, d, topCol, frontCol, sideCol, sideView = 0.25) {
   const dx = sideView * d * 0.65;
   const dy = -d * 0.35;
-  const p = proj(x, y, z, camCx, camCy);
-  const sw = w * p.k, sh = h * p.k, sdx = dx * p.k, sdy = dy * p.k;
-  const x0 = p.x - sw / 2, y0 = p.y - sh / 2;
+  const x0 = cx - w / 2, y0 = cy - h / 2;
 
   ctx.save();
   ctx.lineJoin = 'round';
@@ -143,25 +141,57 @@ export function box25(x, y, z, w, h, d, topCol, frontCol, sideCol, camCx = 540, 
 
   ctx.beginPath();
   ctx.moveTo(x0, y0);
-  ctx.lineTo(x0 + sdx, y0 + sdy);
-  ctx.lineTo(x0 + sw + sdx, y0 + sdy);
-  ctx.lineTo(x0 + sw, y0);
+  ctx.lineTo(x0 + dx, y0 + dy);
+  ctx.lineTo(x0 + w + dx, y0 + dy);
+  ctx.lineTo(x0 + w, y0);
   ctx.closePath();
   fillStroke(topCol, 4);
 
   ctx.beginPath();
-  const sx = sdx >= 0 ? x0 + sw : x0;
+  const sx = dx >= 0 ? x0 + w : x0;
   ctx.moveTo(sx, y0);
-  ctx.lineTo(sx + sdx, y0 + sdy);
-  ctx.lineTo(sx + sdx, y0 + sh + sdy);
-  ctx.lineTo(sx, y0 + sh);
+  ctx.lineTo(sx + dx, y0 + dy);
+  ctx.lineTo(sx + dx, y0 + h + dy);
+  ctx.lineTo(sx, y0 + h);
   ctx.closePath();
   fillStroke(sideCol, 4);
 
   ctx.beginPath();
-  ctx.rect(x0, y0, sw, sh);
+  ctx.rect(x0, y0, w, h);
   fillStroke(frontCol, 4);
   ctx.restore();
+}
+
+// Cel-shaded 2.5D glossy sphere (pendulum damper, ball, dome, sub hull)
+export function sphere25(cx, cy, r = 70, col = C.gold, hi = C.chalk) {
+  ctx.save();
+  const g = ctx.createRadialGradient(cx - r * 0.32, cy - r * 0.32, r * 0.1, cx, cy, r);
+  g.addColorStop(0, hi);
+  g.addColorStop(0.35, col);
+  g.addColorStop(1, C.ink);
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  fillStroke(g, 6);
+  ctx.fillStyle = 'rgba(255,255,255,0.45)';
+  ctx.beginPath();
+  ctx.ellipse(cx - r * 0.35, cy - r * 0.38, r * 0.22, r * 0.12, -0.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+// Hanging pendulum / tuned mass damper / wrecking ball
+export function pendulum25(px, py, len = 240, angle = 0, r = 64, col = C.gold) {
+  const bx = px + Math.sin(angle) * len;
+  const by = py + Math.cos(angle) * len;
+  ctx.save();
+  ctx.beginPath(); ctx.arc(px, py, 12, 0, Math.PI * 2); fillStroke(C.steelDark, 4);
+  ctx.strokeStyle = C.ink; ctx.lineWidth = 10;
+  ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(bx, by); ctx.stroke();
+  ctx.strokeStyle = C.steel; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(bx, by); ctx.stroke();
+  sphere25(bx, by, r, col);
+  ctx.restore();
+  return { x: bx, y: by };
 }
 
 // 2.5D tapered cylinder/cone wheel with crisp sunlit highlight & rim shading
@@ -385,7 +415,7 @@ export function bgWorkshop(parX = 0, parY = 0) {
   // Warm sunlit workbench
   ctx.save();
   ctx.translate(-parX * 0.75, -parY * 0.75);
-  box25(0, 220, 0, 960, 46, 180, '#d89b62', C.wood, C.woodDark, 540, 980, 0);
+  box25(540, 1200, 960, 46, 180, '#d89b62', C.wood, C.woodDark, 0);
   ctx.fillStyle = C.woodDark;
   ctx.strokeStyle = C.ink; ctx.lineWidth = 6;
   for (const lx of [140, 900]) {
@@ -426,7 +456,7 @@ export function bgOutdoor(parX = 0, parY = 0, t = 0) {
 
   ctx.save();
   ctx.translate(-parX * 0.75, -parY * 0.75);
-  box25(0, 200, 0, 940, 56, 200, '#dbe4ee', C.steel, C.steelDark, 540, 980, 0);
+  box25(540, 1180, 940, 56, 200, '#dbe4ee', C.steel, C.steelDark, 0);
   ctx.restore();
 }
 
@@ -451,7 +481,7 @@ export function bgLab(parX = 0, parY = 0) {
   ctx.fillRect(0, 1180, W, H - 1180);
   ctx.save();
   ctx.translate(-parX * 0.75, -parY * 0.75);
-  box25(0, 210, 0, 940, 52, 190, '#ffffff', '#dde7f2', C.steel, 540, 980, 0);
+  box25(540, 1190, 940, 52, 190, '#ffffff', '#dde7f2', C.steel, 0);
   ctx.restore();
 }
 

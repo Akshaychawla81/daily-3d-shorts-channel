@@ -142,9 +142,11 @@ Available helpers inside `canvas25d/src/core.js` (imported via `import * as K fr
 - Expressive chibi engineers (`who: 'hero'|'skeptic'`):
   - `K.engineer({{ who, x, y: 1120, s: 0.95, face: 'neutral'|'determined'|'laugh'|'shock'|'worried'|'smug', armL, armR, talk: true|false, t }})`
   - Keep Hero near `x=185` and Skeptic near `x=895` so the center (`x=340..740`, `y=650..1080`) showcases the animated 2.5D physical mechanism!
-- 2.5D perspective primitives & cel-shaded VFX:
-  - `K.box25(x, y, z, w, h, d, topCol, frontCol, sideCol, camCx, camCy, sideView)` — NOTE: pass `camCx=cx, camCy=cy` directly without wrapping in `ctx.translate`!
-  - `K.wheel25(cx, cy, rOuter, rInner, width, angle, facing, col, rimCol, flangeR)` — 2.5D rotating cylinder (`rOuter===rInner`) or tapered cone (`rOuter!==rInner`)
+- 2.5D perspective primitives & cel-shaded VFX (ALL take DIRECT SCREEN PIXEL coordinates! Center stage above workbench is `x=540, y=880`, range `x=360..720, y=540..1080`):
+  - `K.box25(cx, cy, w, h, d, topCol, frontCol, sideCol, sideView=0.25)` — e.g. `K.box25(540, 860, 180, 420, 90, C.steel, C.cobalt, C.cobaltMid)`
+  - `K.sphere25(cx, cy, r, col, hi)` — glossy cel-shaded sphere!
+  - `K.pendulum25(pivX, pivY, len, angle, r, col)` — cable + swinging sphere!
+  - `K.wheel25(cx, cy, rOuter, rInner, width, angle, facing, col, rimCol, flangeR)` — rotating cylinder/cone wheel!
   - `K.arrow25(x1, y1, x2, y2, col, label, lw)`
   - `K.tag(txt, x, y, tx, ty, sc, col)`
   - `K.heatGlow(x, y, power, t)`, `K.sparks(x, y, t, count, radius, col)`, `K.speedLines(cx, cy, strength, t)`, `K.sunGlow(...)`, `K.spotlight(...)`
@@ -152,9 +154,13 @@ Available helpers inside `canvas25d/src/core.js` (imported via `import * as K fr
 - Colors `C`: `C.ochre`, `C.cobalt`, `C.cobaltMid`, `C.chalk`, `C.cream`, `C.terra`, `C.terraDark`, `C.ink`, `C.teal`, `C.tealLight`, `C.red`, `C.redLight`, `C.gold`, `C.wood`, `C.steel`, `C.steelDark`.
 - Word timing: `Wd('word', 0)` gives the exact start second of any word in `script`! Always guard monotonic shot cuts (e.g. `at: Math.max(prev + 1.5, Wd('word', 0) - 0.12)`). Never use hyphenated words in `Wd()` or `sfx`.
 
-Story & Visual-First Requirements (MUTE-PROOF EXPLANATION):
+Story & Visual-First Requirements (MUTE-PROOF EXPLANATION — NEVER LEAVE THE CENTER EMPTY!):
 1. Script: 195-235 words, 5 beats (Hook -> Skeptic Myth -> Naive Failure -> Secret Mechanism Twist -> Memorable Payoff). Zero CTAs.
-2. Provide 7 to 9 distinct visual shots in `shots_25d_js`. Design EVERY frame so someone watching with the SOUND MUTED immediately understands the physics: draw custom 2.5D hardware, live force bars/meters or comparisons inside `K.board(..., drawGraphic)`, and at least 2 `K.lens(...)` magnifying zoom cutaways showing how the failure and solution actually work inside!
+2. Provide 7 to 9 distinct visual shots in `shots_25d_js`. EVERY single shot MUST draw:
+   a) `K.board({{ mode, title, sub, callout, pop }})` (include `sub` OR `left`+`right` OR rich `drawGraphic` — NEVER draw an empty board!)
+   b) BOTH or one `K.engineer(...)` beside the workbench
+   c) A large unmistakable 2.5D subject RIGHT AT SCREEN CENTER (`cx=540, cy=780..1040`, width `~300..460px`) built from `K.box25` / `K.sphere25` / `K.pendulum25` / `K.wheel25` / custom `ctx` shapes + animated force arrows/tags synced to `lt` and `t`!
+   d) At least 2 `K.lens(...)` magnifying zoom cutaways showing internal physics clearly!
 3. Captions render automatically at `y=1410` — keep all characters, diagrams, and props above `y=1240`!
 
 JSON schema:

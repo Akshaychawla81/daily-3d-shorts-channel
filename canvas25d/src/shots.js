@@ -9,7 +9,7 @@ function drawTracks(cx = 540, y = 1040, curveOffset = 0) {
     const yy = y + 36 - depth * 90;
     const sw = 380 - depth * 90;
     const off = curveOffset * depth * depth;
-    K.box25(cx - 540 + off, yy - 980, 0, sw, 14, 18, '#a86e3e', C.wood, C.woodDark, 540, 980, 0);
+    K.box25(cx + off, yy, sw, 14, 18, '#a86e3e', C.wood, C.woodDark, 0);
   }
   ctx.save();
   ctx.lineCap = 'round';
@@ -54,9 +54,9 @@ function drawTrainAxle(cx, cy, { isCone = false, shiftX = 0, liftY = 0, tilt = 0
   }
 
   if (showLoco) {
-    K.box25(0, -108, 0, 260, 128, 95, C.cobaltMid, C.cobalt, '#173054', 0, 0, 0.25);
-    K.box25(-45, -190, 0, 118, 72, 65, C.gold, C.terra, C.terraDark, 0, 0, 0.25);
-    K.box25(68, -196, 0, 44, 60, 44, C.terra, C.terraDark, C.ink, 0, 0, 0.2);
+    K.box25(0, -108, 260, 128, 95, C.cobaltMid, C.cobalt, '#173054', 0.25);
+    K.box25(-45, -190, 118, 72, 65, C.gold, C.terra, C.terraDark, 0.25);
+    K.box25(68, -196, 44, 60, 44, C.terra, C.terraDark, C.ink, 0.2);
     // Crisp cartoon steam puffs
     for (let i = 0; i < 3; i++) {
       const sp = (t * 1.4 + i * 0.33) % 1;
