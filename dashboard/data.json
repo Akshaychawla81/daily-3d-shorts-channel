@@ -2,8 +2,8 @@
   "channel": "Akkii Clips",
   "channel_url": "https://www.youtube.com/channel/UCA4fJtT9O09DaltHho4vujw",
   "schedule": "Daily at 8:30 PM IST",
-  "last_updated_ist": "2026-12-05 23:07:39 IST",
-  "total_uploaded": 2,
+  "last_updated_ist": "2026-12-07 18:17:33 IST",
+  "total_uploaded": 3,
   "queued_count": 0,
   "uploads": [
     {
@@ -22,6 +22,15 @@
       "video_id": "Tey90HvF0e8",
       "shorts_url": "https://youtube.com/shorts/Tey90HvF0e8",
       "title": "Why Airplane Windows Have a Tiny Hole #Shorts",
+      "status": "uploaded"
+    },
+    {
+      "timestamp_ist": "2026-12-07 18:17:31 IST",
+      "channel_id": "UCA4fJtT9O09DaltHho4vujw",
+      "channel_title": "Akkii Clips",
+      "video_id": "_wSkm64J-6M",
+      "shorts_url": "https://youtube.com/shorts/_wSkm64J-6M",
+      "title": "Why Tape Measures Are Curved 📏 #Engineering #Shorts",
       "status": "uploaded"
     }
   ]

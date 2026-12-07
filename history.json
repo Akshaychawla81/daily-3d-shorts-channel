@@ -1,7 +1,8 @@
 {
   "topics": [
     "Why Golf Balls Need Dents",
-    "Why Airplane Windows Have a Tiny Hole"
+    "Why Airplane Windows Have a Tiny Hole",
+    "The Secret Geometry of Tape Measures"
   ],
   "uploads": [
     {
@@ -14,6 +15,12 @@
       "date_ist": "2026-12-05 23:07:39 IST",
       "slug": "02-why-airplane-windows-have-a-tiny-hole",
       "title": "Why Airplane Windows Have a Tiny Hole #Shorts",
+      "privacy": "unlisted"
+    },
+    {
+      "date_ist": "2026-12-07 18:17:31 IST",
+      "slug": "why-tape-measures-curve",
+      "title": "Why Tape Measures Are Curved 📏 #Engineering #Shorts",
       "privacy": "unlisted"
     }
   ]
