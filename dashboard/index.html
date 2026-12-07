@@ -15,6 +15,7 @@
       --terra: #d65a31;
       --green: #4ade80;
       --red: #f87171;
+      --teal: #2ec4b6;
     }
     * { box-sizing: border-box; }
     body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); padding: 24px; }
@@ -22,23 +23,36 @@
     header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 24px; }
     h1 { margin: 0; font-size: 1.75rem; }
     .sub { color: var(--muted); margin-top: 4px; font-size: 0.95rem; }
-    .btn { display: inline-block; padding: 10px 16px; border-radius: 10px; background: var(--accent); color: #141016; font-weight: 800; text-decoration: none; }
+    .btn { display: inline-flex; align-items: center; gap: 6px; padding: 10px 16px; border-radius: 10px; background: var(--accent); color: #141016; font-weight: 800; text-decoration: none; border: 0; cursor: pointer; font-size: 0.92rem; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-terra { background: var(--terra); color: #fffdf7; }
+    .btn-ghost { background: #0f1d32; color: var(--text); border: 1px solid var(--border); }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px; }
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px; }
     .label { color: var(--muted); font-size: 0.85rem; margin-bottom: 8px; }
-    .val { font-size: 1.7rem; font-weight: 800; }
-    .panel { background: var(--card); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+    .val { font-size: 1.55rem; font-weight: 800; }
+    .panel { background: var(--card); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; margin-bottom: 24px; }
     .panel-head { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border-bottom: 1px solid var(--border); gap: 12px; flex-wrap: wrap; }
-    input[type="search"] { background: #0f1d32; border: 1px solid var(--border); color: var(--text); padding: 8px 12px; border-radius: 8px; min-width: 240px; }
+    .ctrl-body { padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    input[type="search"], input[type="text"], input[type="password"], select {
+      background: #0f1d32; border: 1px solid var(--border); color: var(--text); padding: 10px 12px; border-radius: 8px; font-size: 0.92rem;
+    }
+    input[type="search"] { min-width: 240px; }
+    input.grow { flex: 1; min-width: 240px; }
     table { width: 100%; border-collapse: collapse; }
     th, td { text-align: left; padding: 14px 20px; border-bottom: 1px solid var(--border); font-size: 0.92rem; }
     th { color: var(--muted); font-weight: 600; }
     .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; }
     .ok { background: rgba(74, 222, 128, 0.16); color: var(--green); }
     .fail { background: rgba(248, 113, 113, 0.16); color: var(--red); }
+    .run { background: rgba(46, 196, 182, 0.18); color: var(--teal); }
     a.link { color: var(--accent); font-weight: 600; text-decoration: none; }
     a.link:hover { text-decoration: underline; }
     .empty { padding: 36px; text-align: center; color: var(--muted); }
+    .msg { font-size: 0.9rem; color: var(--muted); }
+    .msg.ok-txt { color: var(--green); }
+    .msg.err-txt { color: var(--red); }
   </style>
 </head>
 <body>
@@ -46,16 +60,43 @@
     <header>
       <div>
         <h1 id="pageTitle">Akkii Clips — Daily Shorts Dashboard</h1>
-        <div class="sub" id="subtitle">5-Beat Animated Engineering &amp; Physics Pipeline</div>
+        <div class="sub" id="subtitle">5-Beat 2.5D Animated Pipeline (@RicksClips3000 + Trending Topics)</div>
       </div>
-      <a class="btn" id="channelLink" href="https://www.youtube.com/channel/UCA4fJtT9O09DaltHho4vujw" target="_blank" rel="noopener">Open YouTube Channel ↗</a>
+      <div class="row">
+        <a class="btn btn-ghost" href="https://github.com/Akshaychawla81/daily-3d-shorts-channel/actions" target="_blank" rel="noopener">GitHub Actions ↗</a>
+        <a class="btn" id="channelLink" href="https://www.youtube.com/channel/UCA4fJtT9O09DaltHho4vujw" target="_blank" rel="noopener">Open YouTube Channel ↗</a>
+      </div>
     </header>
+
     <div class="grid">
       <div class="card"><div class="label">Total Shorts Uploaded</div><div class="val" id="totalUploaded">0</div></div>
-      <div class="card"><div class="label">Queued Episodes Ready</div><div class="val" id="queuedCount">—</div></div>
+      <div class="card"><div class="label">Topic Mode</div><div class="val" style="font-size:1.1rem">Live Trending + 2.5D</div></div>
       <div class="card"><div class="label">Schedule</div><div class="val" style="font-size:1.15rem" id="schedule">Daily 8:30 PM IST</div></div>
       <div class="card"><div class="label">Last Updated</div><div class="val" style="font-size:1.05rem" id="lastUpdated">—</div></div>
     </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <strong>Pipeline Controls (Run Cloud Pipeline Directly)</strong>
+        <button class="btn btn-ghost" id="refreshRunsBtn" type="button">↻ Refresh Runs</button>
+      </div>
+      <div class="ctrl-body">
+        <div class="row" id="authRow"></div>
+        <div class="row">
+          <input class="grow" id="topicInput" type="text" placeholder="Optional topic (leave blank = auto-pick from @RicksClips3000 + trending Shorts)" />
+          <select id="privacySelect" title="YouTube visibility when uploading">
+            <option value="unlisted">Upload: Unlisted</option>
+            <option value="public">Upload: Public</option>
+            <option value="private">Upload: Private</option>
+          </select>
+          <button class="btn" id="dryRunBtn" type="button">▶ Dry Run</button>
+          <button class="btn btn-terra" id="runLiveBtn" type="button">🚀 Run &amp; Upload</button>
+        </div>
+        <div class="msg" id="actionMsg">Connect your GitHub Token (stored only in this browser) to trigger Dry Runs or Uploads directly.</div>
+      </div>
+      <div id="runsWrap"></div>
+    </div>
+
     <div class="panel">
       <div class="panel-head">
         <strong>Upload History</strong>
@@ -64,8 +105,134 @@
       <div id="tableWrap"></div>
     </div>
   </div>
+
   <script>
+    const OWNER = 'Akshaychawla81';
+    const REPO = 'daily-3d-shorts-channel';
+    const WORKFLOW = 'daily-short.yml';
+    const TOKEN_KEY = 'akkii_gh_pat';
+
     let allUploads = [];
+    const getToken = () => (localStorage.getItem(TOKEN_KEY) || '').trim();
+    const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+    function setMsg(txt, cls = '') {
+      const el = document.getElementById('actionMsg');
+      el.textContent = txt;
+      el.className = 'msg' + (cls ? ' ' + cls : '');
+    }
+
+    function renderAuth() {
+      const row = document.getElementById('authRow');
+      const tok = getToken();
+      document.getElementById('dryRunBtn').disabled = !tok;
+      document.getElementById('runLiveBtn').disabled = !tok;
+      if (tok) {
+        row.innerHTML = `<span class="badge ok">GitHub Connected (Browser Only)</span>
+          <button class="btn btn-ghost" id="disconnectBtn" type="button">Disconnect Token</button>`;
+        document.getElementById('disconnectBtn').onclick = () => {
+          localStorage.removeItem(TOKEN_KEY);
+          renderAuth();
+          renderRuns([]);
+          setMsg('Token disconnected from this browser.');
+        };
+      } else {
+        row.innerHTML = `<input class="grow" id="patInput" type="password" placeholder="Paste GitHub PAT (repo + workflow / Actions write) — saved only in this browser" />
+          <button class="btn btn-ghost" id="connectBtn" type="button">Connect Token</button>`;
+        document.getElementById('connectBtn').onclick = () => {
+          const val = document.getElementById('patInput').value.trim();
+          if (!val) return setMsg('Please paste a GitHub token first.', 'err-txt');
+          localStorage.setItem(TOKEN_KEY, val);
+          renderAuth();
+          loadRuns();
+        };
+      }
+    }
+
+    async function ghFetch(path, opts = {}) {
+      const tok = getToken();
+      if (!tok) throw new Error('Connect GitHub Token first.');
+      const res = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}${path}`, {
+        ...opts,
+        headers: {
+          'Authorization': `Bearer ${tok}`,
+          'Accept': 'application/vnd.github+json',
+          'Content-Type': 'application/json',
+          ...(opts.headers || {}),
+        },
+      });
+      if (res.status === 204) return null;
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.message || `GitHub HTTP ${res.status}`);
+      return body;
+    }
+
+    function renderRuns(runs) {
+      const wrap = document.getElementById('runsWrap');
+      if (!getToken()) {
+        wrap.innerHTML = '';
+        return;
+      }
+      if (!runs.length) {
+        wrap.innerHTML = '<div class="empty">No recent workflow runs found.</div>';
+        return;
+      }
+      wrap.innerHTML = `<table>
+        <thead><tr><th>Run</th><th>Mode</th><th>Status</th><th>Started (IST)</th><th>Actions Link</th></tr></thead>
+        <tbody>${runs.map(r => {
+          const cls = r.status !== 'completed' ? 'run' : (r.conclusion === 'success' ? 'ok' : 'fail');
+          const stText = r.status !== 'completed' ? r.status : (r.conclusion || r.status);
+          const ist = new Date(r.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', hour12: true });
+          return `<tr>
+            <td>#${r.run_number}</td>
+            <td>${esc(r.event)}</td>
+            <td><span class="badge ${cls}">${esc(stText)}</span></td>
+            <td>${esc(ist)}</td>
+            <td><a class="link" href="${esc(r.html_url)}" target="_blank" rel="noopener">View Logs &amp; MP4 ↗</a></td>
+          </tr>`;
+        }).join('')}</tbody>
+      </table>`;
+    }
+
+    async function loadRuns() {
+      if (!getToken()) return;
+      try {
+        const data = await ghFetch(`/actions/workflows/${WORKFLOW}/runs?per_page=5`);
+        renderRuns(data.workflow_runs || []);
+      } catch (err) {
+        setMsg(`Run status check failed: ${err.message}`, 'err-txt');
+      }
+    }
+
+    async function triggerPipeline(dryRun) {
+      const topic = document.getElementById('topicInput').value.trim();
+      const privacy = document.getElementById('privacySelect').value;
+      setMsg(dryRun ? 'Starting Dry Run on GitHub Actions…' : `Starting live pipeline (${privacy}) on GitHub Actions…`);
+      try {
+        await ghFetch(`/actions/workflows/${WORKFLOW}/dispatches`, {
+          method: 'POST',
+          body: JSON.stringify({
+            ref: 'main',
+            inputs: {
+              topic,
+              privacy,
+              publish_at_utc: '',
+              dry_run: dryRun,
+            },
+          }),
+        });
+        setMsg(dryRun ? '✓ Dry Run triggered! Refreshing status…' : `✓ Live pipeline (${privacy}) triggered! Refreshing status…`, 'ok-txt');
+        setTimeout(loadRuns, 3000);
+        setTimeout(loadRuns, 9000);
+      } catch (err) {
+        setMsg(`Failed to start pipeline: ${err.message}`, 'err-txt');
+      }
+    }
+
+    document.getElementById('dryRunBtn').onclick = () => triggerPipeline(true);
+    document.getElementById('runLiveBtn').onclick = () => triggerPipeline(false);
+    document.getElementById('refreshRunsBtn').onclick = () => loadRuns();
+
     function render(rows) {
       const wrap = document.getElementById('tableWrap');
       if (!rows.length) {
@@ -76,14 +243,15 @@
         <thead><tr><th>Date (IST)</th><th>Title</th><th>Status</th><th>Short</th></tr></thead>
         <tbody>${rows.map(r => `
           <tr>
-            <td>${r.timestamp_ist || ''}</td>
-            <td>${(r.title || '').replace(/</g, '&lt;')}</td>
-            <td><span class="badge ${r.status === 'uploaded' ? 'ok' : 'fail'}">${r.status || ''}</span></td>
-            <td>${r.shorts_url ? `<a class="link" href="${r.shorts_url}" target="_blank" rel="noopener">Watch ↗</a>` : '—'}</td>
+            <td>${esc(r.timestamp_ist)}</td>
+            <td>${esc(r.title)}</td>
+            <td><span class="badge ${r.status === 'uploaded' ? 'ok' : 'fail'}">${esc(r.status)}</span></td>
+            <td>${r.shorts_url ? `<a class="link" href="${esc(r.shorts_url)}" target="_blank" rel="noopener">Watch ↗</a>` : '—'}</td>
           </tr>`).join('')}
         </tbody>
       </table>`;
     }
+
     fetch('./data.json?t=' + Date.now(), { cache: 'no-store' })
       .then(r => r.json())
       .then(d => {
@@ -93,17 +261,21 @@
         }
         if (d.channel_url) document.getElementById('channelLink').href = d.channel_url;
         document.getElementById('totalUploaded').textContent = d.total_uploaded ?? 0;
-        document.getElementById('queuedCount').textContent = d.queued_count ?? 0;
         document.getElementById('schedule').textContent = d.schedule || 'Daily 8:30 PM IST';
         document.getElementById('lastUpdated').textContent = d.last_updated_ist || '—';
         allUploads = (d.uploads || []).slice().reverse();
         render(allUploads);
       })
       .catch(() => render([]));
+
     document.getElementById('search').addEventListener('input', (e) => {
       const q = e.target.value.toLowerCase();
       render(allUploads.filter(r => (r.title || '').toLowerCase().includes(q) || (r.status || '').toLowerCase().includes(q)));
     });
+
+    renderAuth();
+    if (getToken()) loadRuns();
+    setInterval(() => { if (getToken()) loadRuns(); }, 15000);
   </script>
 </body>
 </html>
