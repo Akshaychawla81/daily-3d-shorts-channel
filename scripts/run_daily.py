@@ -1,7 +1,7 @@
-"""Daily orchestrator for Akkii Clips (2.5D Canvas default, ~1-2 min cloud render; optional 3D engine).
-1. If queue/<slug>/ contains a pre-rendered MP4 (renders/*.mp4), uploads it directly.
-2. Otherwise generates a fresh episode + bespoke shots via GEMINI_API_KEY, synthesizes Kokoro + Whisper + audio mix,
-   renders via fast 2.5D Canvas (or Remotion 3D if --engine 3d), masters to -14.1 LUFS, and uploads to YouTube.
+"""Daily orchestrator for Akkii Clips (2.5D Canvas default, live @RicksClips3000 + trending topics).
+Always generates a brand-new episode inspired by live @RicksClips3000 hits & trending YouTube Shorts,
+synthesizes Kokoro + Whisper + audio mix, renders via fast 2.5D Canvas (or 3D if --engine 3d),
+masters to -14.1 LUFS, and uploads to YouTube.
 """
 import argparse
 import json
@@ -13,7 +13,6 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-QUEUE_DIR = ROOT / "queue"
 HISTORY_FILE = ROOT / "history.json"
 PREP_META_FILE = ROOT / "work" / "prep_meta.json"
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -34,30 +33,6 @@ def find_python(kind: str) -> str:
         if p.exists():
             return str(p)
     return sys.executable
-
-
-def find_queued_episode():
-    queued = sorted([d for d in QUEUE_DIR.iterdir() if d.is_dir() and not d.name.startswith(".")]) if QUEUE_DIR.exists() else []
-    for qdir in queued:
-        mp4s = sorted((qdir / "renders").glob("*.mp4"))
-        if mp4s:
-            return qdir
-    return None
-
-
-def upload_queued_episode(qdir: Path, kpy: str, privacy: str, category: str, dry_run: bool):
-    print(f"Using pre-rendered queued episode: {qdir.name}", flush=True)
-    meta_p = qdir / "script.json"
-    meta = json.loads(meta_p.read_text(encoding="utf-8-sig")) if meta_p.exists() else {}
-    if not dry_run:
-        run([kpy, str(ROOT / "upload_to_youtube.py"), str(qdir), "--privacy", privacy, "--category", category])
-        history = json.loads(HISTORY_FILE.read_text(encoding="utf-8")) if HISTORY_FILE.exists() else {"topics": [], "uploads": []}
-        title = meta.get("title", qdir.name)
-        if title not in history["topics"]:
-            history["topics"].append(title)
-        history["uploads"].append({"date_ist": datetime.now(IST).strftime("%Y-%m-%d %H:%M:%S IST"), "slug": qdir.name, "title": meta.get("yt_title", title), "privacy": privacy})
-        HISTORY_FILE.write_text(json.dumps(history, indent=2, ensure_ascii=False), encoding="utf-8")
-        shutil.rmtree(qdir)
 
 
 def prepare_episode(topic: str, kpy: str, wpy: str) -> dict:
@@ -149,10 +124,6 @@ def main():
     wpy = find_python("whisper")
 
     if not args.skip_prep:
-        qdir = find_queued_episode()
-        if qdir:
-            upload_queued_episode(qdir, kpy, privacy, category, args.dry_run)
-            return
         meta = prepare_episode(args.topic.strip(), kpy, wpy)
     else:
         meta = json.loads(PREP_META_FILE.read_text(encoding="utf-8"))

@@ -111,20 +111,37 @@ def generate_episode(requested_topic: str = "") -> Path:
         raise RuntimeError("Missing GEMINI_API_KEY")
 
     history = json.loads(HISTORY_FILE.read_text(encoding="utf-8")) if HISTORY_FILE.exists() else {"topics": [], "uploads": []}
-    past = history.get("topics", [])
+    past = list({*history.get("topics", []), *[u.get("title", "") for u in history.get("uploads", []) if u.get("title")]})
+
+    signals_block = ""
+    if not requested_topic:
+        try:
+            from trending_topics import gather_topic_signals
+            sig = gather_topic_signals()
+            ricks = "\n".join(f"- [{r['views']:,} views] {r['title']}" for r in sig.get("ricks_clips", [])[:10])
+            trends = "\n".join(f"- [{r['views']:,} views] {r['title']} ({r['channel']})" for r in sig.get("trending", [])[:10])
+            ours = "\n".join(f"- [{r['views']:,} views] {r['title']}" for r in sig.get("channel_winners", [])[:5])
+            if ricks or trends or ours:
+                signals_block = (
+                    "\nLIVE YOUTUBE TRENDING & @RicksClips3000 INSPIRATION:\n"
+                    + (f"@RicksClips3000 top hits:\n{ricks}\n" if ricks else "")
+                    + (f"Trending YouTube engineering/design Shorts:\n{trends}\n" if trends else "")
+                    + (f"Akkii Clips recent videos:\n{ours}\n" if ours else "")
+                )
+        except Exception as exc:
+            print(f"Warning: trending topic gather skipped ({exc})", flush=True)
 
     topic_line = f"Use this exact engineering/science paradox topic: {requested_topic}" if requested_topic else (
-        "Pick ONE real, surprising everyday engineering, physics, or design paradox "
-        "(e.g., why bridges have metal teeth, why skyscrapers have a giant hanging ball, "
-        "why manhole covers are round, why cooling towers are curved, why submarines have rounded hulls, "
-        "why dam walls are curved arches, why stadium roofs are cable domes, etc.) "
-        "that is NOT in the past topics list."
+        "Pick ONE viral everyday engineering, design, or physics curiosity topic inspired by the live @RicksClips3000 hits "
+        "and trending YouTube Shorts titles below (classic 'why is X shaped/built like this?' mystery). "
+        "Make it 100% original (never reuse any past topic or copy another creator's script verbatim) and NOT in the past topics list."
     )
 
     err_note = ""
     for attempt in range(3):
         prompt = f"""You create 60-second animated engineering/science story Shorts in a high-retention 5-beat narrative style for our **2.5D Canvas engine** (Sunlit Ochre `#e9c46a` & Cobalt `#1d3557`).
 {topic_line}
+{signals_block}
 Already used topics (DO NOT REPEAT): {json.dumps(past)}
 {err_note}
 
