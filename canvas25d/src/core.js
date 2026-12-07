@@ -162,12 +162,17 @@ export function box25(cx, cy, w, h, d, topCol, frontCol, sideCol, sideView = 0.2
   ctx.restore();
 }
 
+const safeCol = (v, fallback) => (typeof v === 'string' && v.trim() ? v.trim() : fallback);
+
 // Cel-shaded 2.5D glossy sphere (pendulum damper, ball, dome, sub hull)
 export function sphere25(cx, cy, r = 70, col = C.gold, hi = C.chalk) {
+  r = Math.max(4, Number(r) || 70);
+  const cMain = safeCol(col, C.gold);
+  const cHi = safeCol(hi, C.chalk);
   ctx.save();
   const g = ctx.createRadialGradient(cx - r * 0.32, cy - r * 0.32, r * 0.1, cx, cy, r);
-  g.addColorStop(0, hi);
-  g.addColorStop(0.35, col);
+  try { g.addColorStop(0, cHi); } catch { g.addColorStop(0, C.chalk); }
+  try { g.addColorStop(0.35, cMain); } catch { g.addColorStop(0.35, C.gold); }
   g.addColorStop(1, C.ink);
   ctx.beginPath();
   ctx.arc(cx, cy, r, 0, Math.PI * 2);
@@ -181,6 +186,9 @@ export function sphere25(cx, cy, r = 70, col = C.gold, hi = C.chalk) {
 
 // Hanging pendulum / tuned mass damper / wrecking ball
 export function pendulum25(px, py, len = 240, angle = 0, r = 64, col = C.gold) {
+  len = Number(len) || 240;
+  angle = Number(angle) || 0;
+  r = Math.max(4, Number(r) || 64);
   const bx = px + Math.sin(angle) * len;
   const by = py + Math.cos(angle) * len;
   ctx.save();
@@ -189,7 +197,7 @@ export function pendulum25(px, py, len = 240, angle = 0, r = 64, col = C.gold) {
   ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(bx, by); ctx.stroke();
   ctx.strokeStyle = C.steel; ctx.lineWidth = 4;
   ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(bx, by); ctx.stroke();
-  sphere25(bx, by, r, col);
+  sphere25(bx, by, r, safeCol(col, C.gold));
   ctx.restore();
   return { x: bx, y: by };
 }
@@ -209,10 +217,11 @@ export function wheel25(cx, cy, rOuter, rInner, width, angle = 0, facing = 1, co
 
   const xBack = -dx * 0.42;
   const xFront = dx * 0.42;
+  const cWheel = safeCol(col, C.ochre);
   const grad = ctx.createLinearGradient(0, -Math.max(rOuter, rInner), 0, Math.max(rOuter, rInner));
   grad.addColorStop(0, C.chalk);
-  grad.addColorStop(0.28, col);
-  grad.addColorStop(0.75, col);
+  try { grad.addColorStop(0.28, cWheel); } catch { grad.addColorStop(0.28, C.ochre); }
+  try { grad.addColorStop(0.75, cWheel); } catch { grad.addColorStop(0.75, C.ochre); }
   grad.addColorStop(1, C.steelDark);
 
   ctx.beginPath();
