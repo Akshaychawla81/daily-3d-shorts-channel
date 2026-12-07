@@ -269,13 +269,16 @@ export function arrow25(x1, y1, x2, y2, col = C.terra, label = '', lw = 11) {
   ctx.restore();
 }
 
-export function tag(txt, x, y, tx, ty, sc = 1, col = C.ochre) {
+export function tag(txt, x, y, tx = null, ty = null, sc = 1, col = C.ochre) {
   if (sc <= 0.02) return;
   ctx.save();
-  ctx.strokeStyle = C.ink;
-  ctx.lineWidth = 6;
-  ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(tx, ty); ctx.stroke();
-  ctx.beginPath(); ctx.arc(tx, ty, 11 * sc, 0, Math.PI * 2); fillStroke(col, 4);
+  // Only draw leader line when a real target point inside the canvas is specified
+  if (Number.isFinite(tx) && Number.isFinite(ty) && (tx > 20 || ty > 20)) {
+    ctx.strokeStyle = C.ink;
+    ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(tx, ty); ctx.stroke();
+    ctx.beginPath(); ctx.arc(tx, ty, 11 * sc, 0, Math.PI * 2); fillStroke(col, 4);
+  }
 
   ctx.translate(x, y);
   ctx.scale(sc, sc);

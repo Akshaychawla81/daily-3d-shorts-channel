@@ -173,11 +173,13 @@ Available helpers inside `canvas25d/src/core.js` (imported via `import * as K fr
 
 Story & Visual-First Requirements (MUTE-PROOF EXPLANATION — NEVER LEAVE THE CENTER EMPTY!):
 1. Script: 195-235 words, 5 beats (Hook -> Skeptic Myth -> Naive Failure -> Secret Mechanism Twist -> Memorable Payoff). Zero CTAs.
-2. Provide 7 to 9 distinct visual shots in `shots_25d_js`. EVERY single shot MUST draw:
-   a) `K.board({{ mode, title, sub, callout, pop }})` (include `sub` OR `left`+`right` OR rich `drawGraphic` — NEVER draw an empty board!)
-   b) BOTH or one `K.engineer(...)` beside the workbench
+2. Provide 7 to 9 distinct visual shots in `shots_25d_js`. Ensure shots span strictly `0.0s` (`at: 0`) through the whole script using `Wd(...)` cleanly (NEVER omit `at: 0` on shot 0 and NEVER leave timing gaps!).
+3. EVERY single shot MUST set `bg: 'workshop'|'outdoor'|'lab'` (or draw `K.bgWorkshop`/`K.bgOutdoor`/`K.bgLab`) AND draw:
+   a) `K.board({{ mode, title, sub, callout, pop }})` (include `sub` OR `left`+`right` OR rich `drawGraphic` — NEVER omit `K.board` or leave it empty!)
+   b) BOTH or one `K.engineer(...)` beside the workbench (`x=185` / `x=895`, `y=1120`)
    c) A large unmistakable 2.5D subject RIGHT AT SCREEN CENTER (`cx=540, cy=780..1040`, width `~300..460px`) built from `K.box25` / `K.sphere25` / `K.pendulum25` / `K.wheel25` / custom `ctx` shapes + animated force arrows/tags synced to `lt` and `t`!
    d) At least 2 `K.lens(...)` magnifying zoom cutaways showing internal physics clearly!
+   e) Remember `K.tag(txt, x, y, targetX, targetY, sc, col)`: always pass valid canvas coords `targetX, targetY` (e.g. `540, 880`) AND `sc`!
 3. Captions render automatically at `y=1410` — keep all characters, diagrams, and props above `y=1240`!
 
 JSON schema:

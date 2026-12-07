@@ -1,5 +1,5 @@
 // Main loop for Akkii Clips 2.5D Canvas engine (loads ../src/films/episode/words.json + ./shots.js).
-import { W, H, setCtx, ctx, clamp, eo, eio, setTiming, buildCaptions, drawCaption } from './core.js';
+import { W, H, setCtx, ctx, clamp, eo, eio, setTiming, buildCaptions, drawCaption, bgWorkshop, bgOutdoor, bgLab, board } from './core.js';
 import { buildShots } from './shots.js';
 
 const cv = document.getElementById('cv');
@@ -10,7 +10,7 @@ function draw(t) {
   t = clamp(t, 0, OP.duration() - 1e-4);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1;
-  ctx.fillStyle = '#141016';
+  ctx.fillStyle = '#fff9eb';
   ctx.fillRect(0, 0, W, H);
 
   const S = OP._shots;
@@ -29,7 +29,14 @@ function draw(t) {
   ctx.translate(cx, cy);
   ctx.scale(punch * drift, punch * drift);
   ctx.translate(-cx, -cy);
+  // Guarantee a bright sunlit set background even if sh.draw skips calling bg*()
+  if (sh.bg === 'outdoor') bgOutdoor(lt * 8, 0, t);
+  else if (sh.bg === 'lab') bgLab(0, 0);
+  else if (sh.bg !== 'custom') bgWorkshop(lt * 6, 0);
+  ctx.save();
   sh.draw(lt, d, t);
+  ctx.restore();
+  if (sh.board) board({ pop: Math.min(1, lt * 5), ...sh.board });
   ctx.restore();
 
   // Brief bright transition flash on hard cuts
