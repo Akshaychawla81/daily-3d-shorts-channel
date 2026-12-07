@@ -173,7 +173,7 @@ if (mode === 'preview') {
     if (mode === 'check') {
       console.log(`2.5D check: duration ${dur.toFixed(2)}s`);
       for (const s of await P.ev('OP.shots()')) {
-        console.log(`  ${s.id.padEnd(16)} ${s.at.toFixed(2).padStart(6)} -> ${s.end.toFixed(2).padStart(6)}  ${s.note}`);
+        console.log(`  ${String(s.id ?? 'shot').padEnd(16)} ${Number(s.at).toFixed(2).padStart(6)} -> ${Number(s.end).toFixed(2).padStart(6)}  ${s.note || ''}`);
       }
       let bad = 0;
       for (let t = 0; t < dur; t += 0.25) {

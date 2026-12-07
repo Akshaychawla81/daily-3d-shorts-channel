@@ -56,12 +56,16 @@ function draw(t) {
     buildCaptions(words);
 
     const { shots } = buildShots();
+    shots.forEach((s, idx) => {
+      s.id = String(s.id ?? `shot_${idx + 1}`);
+      s.at = Number.isFinite(+s.at) ? +s.at : idx * 5;
+    });
     shots.sort((a, b) => a.at - b.at);
     OP._shots = shots;
     OP.duration = () => dur;
     OP.draw = draw;
     OP.frame = (t, q = 0.93) => { draw(t); return cv.toDataURL('image/jpeg', q); };
-    OP.shots = () => shots.map((s, idx) => ({ id: s.id, at: +s.at.toFixed(3), end: +(idx < shots.length - 1 ? shots[idx + 1].at : dur).toFixed(3), note: s.note || '' }));
+    OP.shots = () => shots.map((s, idx) => ({ id: String(s.id ?? `shot_${idx + 1}`), at: +s.at.toFixed(3), end: +(idx < shots.length - 1 ? shots[idx + 1].at : dur).toFixed(3), note: String(s.note || '') }));
     OP.ready = true;
 
     const q = new URLSearchParams(location.search);
