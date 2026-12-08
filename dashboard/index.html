@@ -40,6 +40,7 @@
     }
     input[type="search"] { min-width: 240px; }
     input.grow { flex: 1; min-width: 240px; }
+    .chk { display: inline-flex; align-items: center; gap: 6px; font-size: 0.9rem; color: var(--muted); cursor: pointer; }
     table { width: 100%; border-collapse: collapse; }
     th, td { text-align: left; padding: 14px 20px; border-bottom: 1px solid var(--border); font-size: 0.92rem; }
     th { color: var(--muted); font-weight: 600; }
@@ -69,7 +70,7 @@
     </header>
 
     <div class="grid">
-      <div class="card"><div class="label">Total Shorts Uploaded</div><div class="val" id="totalUploaded">0</div></div>
+      <div class="card"><div class="label">Total Uploaded (YT / IG)</div><div class="val" id="totalUploaded">0</div></div>
       <div class="card"><div class="label">Topic Mode</div><div class="val" style="font-size:1.1rem">Live Trending + 2.5D</div></div>
       <div class="card"><div class="label">Schedule</div><div class="val" style="font-size:1.15rem" id="schedule">Daily 8:30 PM IST</div></div>
       <div class="card"><div class="label">Last Updated</div><div class="val" style="font-size:1.05rem" id="lastUpdated">—</div></div>
@@ -89,6 +90,7 @@
             <option value="public">Upload: Public</option>
             <option value="private">Upload: Private</option>
           </select>
+          <label class="chk"><input type="checkbox" id="reelsToggle" checked /> Also post IG Reel</label>
           <button class="btn" id="dryRunBtn" type="button">▶ Dry Run</button>
           <button class="btn btn-terra" id="runLiveBtn" type="button">🚀 Run &amp; Upload</button>
         </div>
@@ -207,7 +209,8 @@
     async function triggerPipeline(dryRun) {
       const topic = document.getElementById('topicInput').value.trim();
       const privacy = document.getElementById('privacySelect').value;
-      setMsg(dryRun ? 'Starting Dry Run on GitHub Actions…' : `Starting live pipeline (${privacy}) on GitHub Actions…`);
+      const uploadReels = document.getElementById('reelsToggle').checked;
+      setMsg(dryRun ? 'Starting Dry Run on GitHub Actions…' : `Starting live pipeline (${privacy}${uploadReels ? ' + IG Reels' : ''}) on GitHub Actions…`);
       try {
         await ghFetch(`/actions/workflows/${WORKFLOW}/dispatches`, {
           method: 'POST',
@@ -218,6 +221,7 @@
               privacy,
               publish_at_utc: '',
               dry_run: dryRun,
+              upload_reels: uploadReels,
             },
           }),
         });
@@ -240,13 +244,16 @@
         return;
       }
       wrap.innerHTML = `<table>
-        <thead><tr><th>Date (IST)</th><th>Title</th><th>Status</th><th>Short</th></tr></thead>
+        <thead><tr><th>Date (IST)</th><th>Title</th><th>Status</th><th>Links</th></tr></thead>
         <tbody>${rows.map(r => `
           <tr>
             <td>${esc(r.timestamp_ist)}</td>
             <td>${esc(r.title)}</td>
             <td><span class="badge ${r.status === 'uploaded' ? 'ok' : 'fail'}">${esc(r.status)}</span></td>
-            <td>${r.shorts_url ? `<a class="link" href="${esc(r.shorts_url)}" target="_blank" rel="noopener">Watch ↗</a>` : '—'}</td>
+            <td>${[
+              r.shorts_url ? `<a class="link" href="${esc(r.shorts_url)}" target="_blank" rel="noopener">YT Short ↗</a>` : '',
+              r.ig_url ? `<a class="link" href="${esc(r.ig_url)}" target="_blank" rel="noopener">IG Reel ↗</a>` : ''
+            ].filter(Boolean).join(' · ') || '—'}</td>
           </tr>`).join('')}
         </tbody>
       </table>`;
@@ -260,7 +267,7 @@
           document.getElementById('pageTitle').textContent = `${d.channel} — Daily Shorts Dashboard`;
         }
         if (d.channel_url) document.getElementById('channelLink').href = d.channel_url;
-        document.getElementById('totalUploaded').textContent = d.total_uploaded ?? 0;
+        document.getElementById('totalUploaded').textContent = `${d.total_uploaded ?? 0} / ${d.total_reels ?? 0}`;
         document.getElementById('schedule').textContent = d.schedule || 'Daily 8:30 PM IST';
         document.getElementById('lastUpdated').textContent = d.last_updated_ist || '—';
         allUploads = (d.uploads || []).slice().reverse();

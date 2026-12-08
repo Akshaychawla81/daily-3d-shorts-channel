@@ -78,7 +78,7 @@ def prepare_episode(topic: str, kpy: str, wpy: str) -> dict:
     return meta
 
 
-def finalize_episode(meta: dict, raw_mp4: Path, kpy: str, wpy: str, privacy: str, category: str, dry_run: bool):
+def finalize_episode(meta: dict, raw_mp4: Path, kpy: str, wpy: str, privacy: str, category: str, dry_run: bool, upload_ig: bool = True):
     ep = meta["ep"]
     slug = meta["slug"]
     out_dir = ROOT / "out" / "episode"
@@ -99,10 +99,32 @@ def finalize_episode(meta: dict, raw_mp4: Path, kpy: str, wpy: str, privacy: str
         return
 
     run([kpy, str(ROOT / "upload_to_youtube.py"), str(pkg), "--privacy", privacy, "--category", category])
+
+    ig_meta = {}
+    ig_user = os.environ.get("IG_USER_ID", "").strip()
+    ig_token = os.environ.get("IG_ACCESS_TOKEN", "").strip()
+    if upload_ig and ig_user and ig_token:
+        ig_out = ROOT / "work" / "ig_latest.json"
+        try:
+            run([sys.executable, str(ROOT / "upload_to_instagram.py"), str(pkg), "--json-out", str(ig_out)])
+            if ig_out.exists():
+                ig_meta = json.loads(ig_out.read_text(encoding="utf-8"))
+        except Exception as e:
+            if os.environ.get("IG_STRICT", "").lower() == "true":
+                raise
+            print(f"WARNING: Instagram Reels upload failed (YouTube upload succeeded): {e}", flush=True)
+    elif upload_ig:
+        print("Instagram Reels skipped (IG_USER_ID / IG_ACCESS_TOKEN not configured).", flush=True)
+
     history = json.loads(HISTORY_FILE.read_text(encoding="utf-8")) if HISTORY_FILE.exists() else {"topics": [], "uploads": []}
     if ep["title"] not in history["topics"]:
         history["topics"].append(ep["title"])
-    history["uploads"].append({"date_ist": datetime.now(IST).strftime("%Y-%m-%d %H:%M:%S IST"), "slug": slug, "title": ep["yt_title"], "privacy": privacy})
+    entry = {"date_ist": datetime.now(IST).strftime("%Y-%m-%d %H:%M:%S IST"), "slug": slug, "title": ep["yt_title"], "privacy": privacy}
+    if ig_meta.get("permalink"):
+        entry["ig_url"] = ig_meta["permalink"]
+    if ig_meta.get("media_id"):
+        entry["ig_media_id"] = ig_meta["media_id"]
+    history["uploads"].append(entry)
     HISTORY_FILE.write_text(json.dumps(history, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
@@ -111,6 +133,7 @@ def main():
     ap.add_argument("--engine", choices=["25d", "3d"], default=os.environ.get("RENDER_ENGINE", "25d"))
     ap.add_argument("--topic", default=os.environ.get("SHORT_TOPIC", ""))
     ap.add_argument("--dry-run", action="store_true", default=os.environ.get("DRY_RUN", "").lower() == "true", help="Build and render without uploading to YouTube")
+    ap.add_argument("--no-ig", action="store_true", default=os.environ.get("UPLOAD_TO_IG", "true").lower() == "false", help="Skip Instagram Reels cross-post")
     ap.add_argument("--skip-prep", action="store_true", help="Render existing generated episode without re-calling Gemini")
     ap.add_argument("--quality", default=os.environ.get("RENDER_QUALITY", "1"))
     ap.add_argument("--concurrency", default=os.environ.get("RENDER_CONCURRENCY", "2"))
@@ -154,7 +177,7 @@ def main():
             "--image-format", str(args.image_format),
         ])
 
-    finalize_episode(meta, raw_mp4, kpy, wpy, privacy, category, args.dry_run)
+    finalize_episode(meta, raw_mp4, kpy, wpy, privacy, category, args.dry_run, upload_ig=not args.no_ig)
 
 
 if __name__ == "__main__":

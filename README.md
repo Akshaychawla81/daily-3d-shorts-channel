@@ -34,15 +34,16 @@ In the browser sign-in prompt, **select your new YouTube channel**. It saves `C:
 ## Live Upload Report (Auto-Updated)
 
 - **Channel:** Akkii Clips
-- **Total Uploaded:** 5
+- **Total Uploaded (YouTube):** 5
+- **Total Cross-Posted (Instagram Reels):** 0
 - **Total Runs Logged:** 5
-- **Last Updated:** 2026-12-09 00:59:47 IST
+- **Last Updated:** 2026-12-09 01:03:09 IST
 
-| Date (IST) | Title | Status | Link |
-|---|---|---|---|
-| 2026-12-09 00:57:35 IST | Why This Gas Can Has 3 Handles ⛽️ #Engineering | uploaded | [Watch Short](https://youtube.com/shorts/JIb5k1h58bE) |
-| 2026-12-09 00:57:34 IST | Why Gas Pumps Stop Automatically ⛽️ #Engineering #Shorts | uploaded | [Watch Short](https://youtube.com/shorts/z5l6F_w0QgI) |
-| 2026-12-07 18:17:31 IST | Why Tape Measures Are Curved 📏 #Engineering #Shorts | uploaded | [Watch Short](https://youtube.com/shorts/_wSkm64J-6M) |
-| 2026-12-05 23:07:39 IST | Why Airplane Windows Have a Tiny Hole #Shorts | uploaded | [Watch Short](https://youtube.com/shorts/Tey90HvF0e8) |
-| 2026-12-05 23:00:17 IST | Why Golf Balls Need Dents #Shorts | uploaded | [Watch Short](https://youtube.com/shorts/eEj591C3P7A) |
+| Date (IST) | Title | Status | YouTube | Instagram |
+|---|---|---|---|---|
+| 2026-12-09 00:57:35 IST | Why This Gas Can Has 3 Handles ⛽️ #Engineering | uploaded | [Watch Short](https://youtube.com/shorts/JIb5k1h58bE) | - |
+| 2026-12-09 00:57:34 IST | Why Gas Pumps Stop Automatically ⛽️ #Engineering #Shorts | uploaded | [Watch Short](https://youtube.com/shorts/z5l6F_w0QgI) | - |
+| 2026-12-07 18:17:31 IST | Why Tape Measures Are Curved 📏 #Engineering #Shorts | uploaded | [Watch Short](https://youtube.com/shorts/_wSkm64J-6M) | - |
+| 2026-12-05 23:07:39 IST | Why Airplane Windows Have a Tiny Hole #Shorts | uploaded | [Watch Short](https://youtube.com/shorts/Tey90HvF0e8) | - |
+| 2026-12-05 23:00:17 IST | Why Golf Balls Need Dents #Shorts | uploaded | [Watch Short](https://youtube.com/shorts/eEj591C3P7A) | - |
 <!-- DASHBOARD_END -->

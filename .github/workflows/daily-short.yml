@@ -32,6 +32,11 @@ on:
         required: false
         default: false
         type: boolean
+      upload_reels:
+        description: Also cross-post to Instagram Reels (requires IG_USER_ID & IG_ACCESS_TOKEN secrets)
+        required: false
+        default: true
+        type: boolean
 
 permissions:
   contents: write
@@ -92,6 +97,9 @@ jobs:
       - name: Generate from trending titles, render 2.5D Canvas & upload Short
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          UPLOAD_TO_IG: ${{ inputs.upload_reels == false && 'false' || 'true' }}
           YT_PRIVACY: ${{ inputs.privacy || 'public' }}
           YT_PUBLISH_AT_UTC: ${{ github.event_name == 'schedule' && '15:00' || inputs.publish_at_utc || '' }}
           YT_MADE_FOR_KIDS: 'false'

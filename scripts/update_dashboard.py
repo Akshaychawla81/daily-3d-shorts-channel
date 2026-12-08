@@ -6,6 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 CSV_FILE = ROOT / "upload_history.csv"
+HISTORY_FILE = ROOT / "history.json"
 README_FILE = ROOT / "README.md"
 OUT_JSON = ROOT / "work" / "dashboard_data.json"
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -15,7 +16,17 @@ def load_uploads() -> list[dict]:
     if not CSV_FILE.exists():
         return []
     with CSV_FILE.open("r", encoding="utf-8", newline="") as f:
-        return list(csv.DictReader(f))
+        rows = list(csv.DictReader(f))
+    if HISTORY_FILE.exists():
+        hist = json.loads(HISTORY_FILE.read_text(encoding="utf-8"))
+        ig_by_title = {}
+        for item in hist.get("uploads", []):
+            if item.get("title") and item.get("ig_url"):
+                ig_by_title[item["title"]] = item["ig_url"]
+        for r in rows:
+            if not r.get("ig_url") and r.get("title") in ig_by_title:
+                r["ig_url"] = ig_by_title[r["title"]]
+    return rows
 
 
 def update_readme(rows: list[dict], last_updated: str, channel_name: str):
@@ -23,23 +34,27 @@ def update_readme(rows: list[dict], last_updated: str, channel_name: str):
         return
     txt = README_FILE.read_text(encoding="utf-8")
     uploaded = [r for r in rows if r.get("status") == "uploaded"]
+    reels_count = sum(1 for r in rows if r.get("ig_url"))
     lines = [
         "<!-- DASHBOARD_START -->",
         "## Live Upload Report (Auto-Updated)",
         "",
         f"- **Channel:** {channel_name}",
-        f"- **Total Uploaded:** {len(uploaded)}",
+        f"- **Total Uploaded (YouTube):** {len(uploaded)}",
+        f"- **Total Cross-Posted (Instagram Reels):** {reels_count}",
         f"- **Total Runs Logged:** {len(rows)}",
         f"- **Last Updated:** {last_updated}",
         "",
-        "| Date (IST) | Title | Status | Link |",
-        "|---|---|---|---|",
+        "| Date (IST) | Title | Status | YouTube | Instagram |",
+        "|---|---|---|---|---|",
     ]
     for r in reversed(rows[-30:]):
         url = r.get("shorts_url", "")
+        ig_url = r.get("ig_url", "")
         link = f"[Watch Short]({url})" if url else "-"
+        ig_link = f"[Watch Reel]({ig_url})" if ig_url else "-"
         title = (r.get("title") or "").replace("|", "-")
-        lines.append(f"| {r.get('timestamp_ist', '')} | {title} | {r.get('status', '')} | {link} |")
+        lines.append(f"| {r.get('timestamp_ist', '')} | {title} | {r.get('status', '')} | {link} | {ig_link} |")
     lines.append("<!-- DASHBOARD_END -->")
     block = "\n".join(lines)
     if "<!-- DASHBOARD_START -->" in txt and "<!-- DASHBOARD_END -->" in txt:
@@ -64,6 +79,7 @@ def main():
         "schedule": "Daily at 8:30 PM IST",
         "last_updated_ist": now_ist,
         "total_uploaded": sum(1 for r in rows if r.get("status") == "uploaded"),
+        "total_reels": sum(1 for r in rows if r.get("ig_url")),
         "queued_count": q_count,
         "uploads": rows[-30:],
     }
