@@ -2,8 +2,8 @@
   "channel": "Akkii Clips",
   "channel_url": "https://www.youtube.com/channel/UCA4fJtT9O09DaltHho4vujw",
   "schedule": "Daily at 8:30 PM IST",
-  "last_updated_ist": "2026-12-09 00:57:36 IST",
-  "total_uploaded": 4,
+  "last_updated_ist": "2026-12-09 00:59:47 IST",
+  "total_uploaded": 5,
   "queued_count": 0,
   "uploads": [
     {
@@ -40,6 +40,15 @@
       "video_id": "z5l6F_w0QgI",
       "shorts_url": "https://youtube.com/shorts/z5l6F_w0QgI",
       "title": "Why Gas Pumps Stop Automatically ⛽️ #Engineering #Shorts",
+      "status": "uploaded"
+    },
+    {
+      "timestamp_ist": "2026-12-09 00:57:35 IST",
+      "channel_id": "UCA4fJtT9O09DaltHho4vujw",
+      "channel_title": "Akkii Clips",
+      "video_id": "JIb5k1h58bE",
+      "shorts_url": "https://youtube.com/shorts/JIb5k1h58bE",
+      "title": "Why This Gas Can Has 3 Handles ⛽️ #Engineering",
       "status": "uploaded"
     }
   ]
