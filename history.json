@@ -2,7 +2,8 @@
   "topics": [
     "Why Golf Balls Need Dents",
     "Why Airplane Windows Have a Tiny Hole",
-    "The Secret Geometry of Tape Measures"
+    "The Secret Geometry of Tape Measures",
+    "The Invisible Gas Sensor"
   ],
   "uploads": [
     {
@@ -22,6 +23,12 @@
       "slug": "why-tape-measures-curve",
       "title": "Why Tape Measures Are Curved 📏 #Engineering #Shorts",
       "privacy": "unlisted"
+    },
+    {
+      "date_ist": "2026-12-09 00:57:34 IST",
+      "slug": "gas-nozzle-mystery",
+      "title": "Why Gas Pumps Stop Automatically ⛽️ #Engineering #Shorts",
+      "privacy": "public"
     }
   ]
 }
