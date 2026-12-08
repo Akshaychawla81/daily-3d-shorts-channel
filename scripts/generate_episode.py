@@ -17,7 +17,7 @@ DEFAULT_MODELS = [
     m.strip()
     for m in os.environ.get(
         "GEMINI_MODELS",
-        "gemini-3-flash-preview,gemini-2.5-flash,gemini-flash-latest",
+        "gemini-2.5-flash,gemini-3-flash-preview,gemini-flash-latest,gemini-2.5-flash-lite",
     ).split(",")
     if m.strip()
 ]
@@ -31,29 +31,36 @@ def call_gemini(prompt: str, api_key: str) -> tuple[str, str]:
         "generationConfig": {"temperature": 0.75, "maxOutputTokens": 12288},
     }
     last_err = None
-    for model in DEFAULT_MODELS:
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
-        req = urllib.request.Request(
-            url,
-            data=json.dumps(payload).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=120) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-            return model, data["candidates"][0]["content"]["parts"][0]["text"]
-        except urllib.error.HTTPError as e:
-            body = e.read().decode("utf-8", errors="replace")
-            last_err = f"{model} HTTP {e.code}: {body[:200]}"
-            if e.code in (404, 429, 500, 502, 503, 504):
+    backoff = [4, 12, 24]
+    for round_idx, wait_s in enumerate(backoff, 1):
+        for model in DEFAULT_MODELS:
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+            req = urllib.request.Request(
+                url,
+                data=json.dumps(payload).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=180) as resp:
+                    data = json.loads(resp.read().decode("utf-8"))
+                return model, data["candidates"][0]["content"]["parts"][0]["text"]
+            except urllib.error.HTTPError as e:
+                body = e.read().decode("utf-8", errors="replace")
+                last_err = f"{model} HTTP {e.code}: {body[:200]}"
+                print(f"[gemini round {round_idx}] {last_err}")
+                if e.code in (404, 429, 500, 502, 503, 504):
+                    time.sleep(2)
+                    continue
+                raise RuntimeError(last_err) from e
+            except (TimeoutError, urllib.error.URLError, OSError) as e:
+                last_err = f"{model}: {e}"
+                print(f"[gemini round {round_idx}] {last_err}")
                 time.sleep(2)
                 continue
-            raise RuntimeError(last_err) from e
-        except (TimeoutError, urllib.error.URLError, OSError) as e:
-            last_err = f"{model}: {e}"
-            time.sleep(2)
-            continue
+        if round_idx < len(backoff):
+            print(f"[gemini] All models failed in round {round_idx}; retrying in {wait_s}s...")
+            time.sleep(wait_s)
     raise RuntimeError(f"All Gemini models failed: {last_err}")
 
 
