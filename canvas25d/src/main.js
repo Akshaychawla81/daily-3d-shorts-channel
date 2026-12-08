@@ -62,11 +62,26 @@ function draw(t) {
     setTiming(words, dur);
     buildCaptions(words);
 
-    const { shots } = buildShots();
-    shots.forEach((s, idx) => {
-      s.id = String(s.id ?? `shot_${idx + 1}`);
-      s.at = Number.isFinite(+s.at) ? +s.at : idx * 5;
-    });
+    const rawBuilt = buildShots();
+    const rawList = Array.isArray(rawBuilt) ? rawBuilt : (rawBuilt?.shots || []);
+    const shots = rawList
+      .filter((s) => s && typeof s === 'object')
+      .map((s, idx) => {
+        const drawFn = typeof s.draw === 'function' ? s.draw
+          : typeof s.render === 'function' ? s.render
+          : typeof s.paint === 'function' ? s.paint
+          : typeof s.fn === 'function' ? s.fn
+          : typeof s.drawFn === 'function' ? s.drawFn
+          : null;
+        return {
+          ...s,
+          id: String(s.id ?? `shot_${idx + 1}`),
+          at: Number.isFinite(+s.at) ? +s.at : idx * 5,
+          draw: drawFn,
+        };
+      })
+      .filter((s) => typeof s.draw === 'function');
+    if (!shots.length) throw new Error('buildShots() returned 0 valid shots with draw(lt, d, t)');
     shots.sort((a, b) => a.at - b.at);
     OP._shots = shots;
     OP.duration = () => dur;

@@ -195,7 +195,7 @@ JSON schema:
   "music_bpm": 116,
   "script": "195-235 word script...",
   "sfx": [["hammer_hit.wav", "simpleWord"], ["whoosh.wav", "laterWord"], ["ding.wav", "payoffWord"]],
-  "shots_25d_js": "import {{ ctx, C, clamp, lerp, seg, eo, eio, eob, Wd, bigText }} from './core.js';\\nimport * as K from './core.js';\\nexport function buildShots() {{ const S = []; ... return {{ shots: S }}; }}"
+  "shots_25d_js": "import {{ ctx, C, clamp, lerp, seg, eo, eio, eob, Wd, bigText }} from './core.js';\\nimport * as K from './core.js';\\nexport function buildShots() {{ const S = []; S.push({{ id: 's1', at: 0, bg: 'workshop', draw(lt, d, t) {{ ... }} }}); return {{ shots: S }}; }}"
 }}"""
 
         model, text = call_gemini(prompt, api_key)
@@ -203,11 +203,11 @@ JSON schema:
             ep, shots_js = validate_episode(extract_json(text))
             prev_shots = SHOTS_25D_FILE.read_text(encoding="utf-8") if SHOTS_25D_FILE.exists() else ""
             SHOTS_25D_FILE.write_text(shots_js + "\n", encoding="utf-8")
-            chk = subprocess.run(["node", "--check", str(SHOTS_25D_FILE)], cwd=str(ROOT), capture_output=True, text=True)
-            if chk.returncode != 0:
+            ok, v_err = verify_25d_js()
+            if not ok:
                 if prev_shots:
                     SHOTS_25D_FILE.write_text(prev_shots, encoding="utf-8")
-                raise ValueError(f"shots_25d_js syntax error:\n{chk.stderr[:800]}")
+                raise ValueError(f"shots_25d_js verification failed:\n{v_err[:1000]}")
 
             ep_dir = ROOT / "src" / "films" / "episode"
             ep_dir.mkdir(parents=True, exist_ok=True)

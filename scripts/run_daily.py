@@ -124,13 +124,24 @@ def main():
     wpy = find_python("whisper")
 
     if not args.skip_prep:
-        meta = prepare_episode(args.topic.strip(), kpy, wpy)
+        for attempt in range(2):
+            meta = prepare_episode(args.topic.strip(), kpy, wpy)
+            if args.engine != "25d":
+                break
+            try:
+                run(["node", "canvas25d/tools/capture.mjs", "check"])
+                break
+            except subprocess.CalledProcessError:
+                if attempt == 1:
+                    raise
+                print("2.5D capture check failed after timing alignment; regenerating episode...", flush=True)
     else:
         meta = json.loads(PREP_META_FILE.read_text(encoding="utf-8"))
+        if args.engine == "25d":
+            run(["node", "canvas25d/tools/capture.mjs", "check"])
 
     raw_mp4 = ROOT / "out" / "episode" / "latest.mp4"
     if args.engine == "25d":
-        run(["node", "canvas25d/tools/capture.mjs", "check"])
         run(["node", "canvas25d/tools/capture.mjs", "video", str(raw_mp4)])
     else:
         run([
