@@ -98,6 +98,11 @@ def validate_episode(ep: dict) -> tuple[dict, str]:
     ep["speed"] = float(ep.get("speed") or 1.18)
     ep["music_mode"] = ep.get("music_mode") if ep.get("music_mode") in {"marimba", "synth"} else "marimba"
     ep["music_bpm"] = int(ep.get("music_bpm") or 116)
+    yt_title = (ep.get("yt_title") or ep.get("title") or "Engineering Secret").strip()
+    if "#shorts" not in yt_title.lower():
+        suffix = " #Shorts"
+        yt_title = yt_title[: 100 - len(suffix)].rstrip() + suffix
+    ep["yt_title"] = yt_title[:100]
     return ep, shots_js
 
 
@@ -126,22 +131,30 @@ def generate_episode(requested_topic: str = "") -> Path:
             from trending_topics import gather_topic_signals
             sig = gather_topic_signals()
             ricks = "\n".join(f"- [{r['views']:,} views] {r['title']}" for r in sig.get("ricks_clips", [])[:10])
-            trends = "\n".join(f"- [{r['views']:,} views] {r['title']} ({r['channel']})" for r in sig.get("trending", [])[:10])
-            ours = "\n".join(f"- [{r['views']:,} views] {r['title']}" for r in sig.get("channel_winners", [])[:5])
-            if ricks or trends or ours:
+            trends = "\n".join(f"- [{r['views']:,} views] {r['title']} ({r['channel']})" for r in sig.get("trending", [])[:12])
+            channel_vids = sig.get("channel_winners", [])
+            top_winners = [v for v in channel_vids if v["views"] >= 400][:4] or channel_vids[:2]
+            lower_vids = [v for v in channel_vids if v not in top_winners][-3:]
+            winners_txt = "\n".join(f"- [WINNER {r['views']:,} views] {r['title']}" for r in top_winners)
+            losers_txt = "\n".join(f"- [LOWER {r['views']:,} views] {r['title']}" for r in lower_vids)
+            if ricks or trends or winners_txt:
                 signals_block = (
-                    "\nLIVE YOUTUBE TRENDING & @RicksClips3000 INSPIRATION:\n"
-                    + (f"@RicksClips3000 top hits:\n{ricks}\n" if ricks else "")
-                    + (f"Trending YouTube engineering/design Shorts:\n{trends}\n" if trends else "")
-                    + (f"Akkii Clips recent videos:\n{ours}\n" if ours else "")
+                    "\nLIVE YOUTUBE TRENDING & CHANNEL PERFORMANCE SIGNALS:\n"
+                    + (f"Akkii Clips TOP PERFORMING WINNERS (MATCH THIS EXACT ICONIC SHAPE/EVERYDAY-OBJECT FORMULA):\n{winners_txt}\n" if winners_txt else "")
+                    + (f"Akkii Clips lower-performing topics (avoid vague/multi-part industrial setups like these):\n{losers_txt}\n" if losers_txt else "")
+                    + (f"@RicksClips3000 top viral hits:\n{ricks}\n" if ricks else "")
+                    + (f"Trending YouTube English engineering/design Shorts:\n{trends}\n" if trends else "")
                 )
         except Exception as exc:
             print(f"Warning: trending topic gather skipped ({exc})", flush=True)
 
     topic_line = f"Use this exact engineering/science paradox topic: {requested_topic}" if requested_topic else (
-        "Pick ONE viral everyday engineering, design, or physics curiosity topic inspired by the live @RicksClips3000 hits "
-        "and trending YouTube Shorts titles below (classic 'why is X shaped/built like this?' mystery). "
-        "Make it 100% original (never reuse any past topic or copy another creator's script verbatim) and NOT in the past topics list."
+        "Pick ONE viral everyday-object engineering/geometry curiosity topic inspired by the live trending titles below AND strictly matching the proven formula of Akkii Clips' top performers ('Why Golf Balls Need Dents' & 'Why Tape Measures Are Curved').\n"
+        "TOPIC SELECTION RULES:\n"
+        "- MUST be an instantly recognizable everyday object with a counter-intuitive visible shape or detail viewers can picture in 1 second (examples of the archetype — DO NOT repeat past topics: escalator side brushes, round manhole covers, curved sofa/Pringles saddle geometry, train wheel cones, corrugated shipping containers, soda can domed bottoms, bridge expansion gaps, wine bottle punt dimples, tire tread channels, tiny holes in padlock bottoms, ribbed plastic bottles, airplane winglet tips).\n"
+        "- NEVER pick abstract warnings or vague hardware jargon (bad examples: 'Straight Pipes are Dangerous', '3 Handles').\n"
+        "- `yt_title` MUST be punchy and concise (<= 65 chars + `#Engineering #Shorts` or `#Shorts`) in the pattern: 'Why [Everyday Object] [Are/Have/Need] [Surprising Physical Feature] #Shorts'.\n"
+        "- Make it 100% original (never copy another creator's script verbatim) and NOT in the Already used topics list."
     )
 
     err_note = ""

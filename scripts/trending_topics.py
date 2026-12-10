@@ -14,12 +14,41 @@ if str(ROOT) not in sys.path:
 from upload_to_youtube import get_authenticated_service, resolve_auth_file
 
 QUERIES = [
-    "why is it designed like that #shorts",
+    "why everyday objects engineering #shorts",
     "everyday engineering secret #shorts",
-    "why objects are shaped like this #shorts",
+    "why engineering design secret #shorts",
+    "hidden engineering everyday objects #shorts",
     "clever engineering design explained #shorts",
-    "hidden physics everyday objects #shorts",
+    "why it is shaped engineering physics #shorts",
 ]
+
+NOISE_WORDS = (
+    "minecraft", "roblox", "fortnite", "unboxing", "hairstyle", "makeup",
+    "stationery", "dumpling", "asmr", "slime", "prank", "recipe", "edit", "movie",
+)
+SIGNAL_WORDS = (
+    "why ", "how ", "secret", "engineer", "design", "physics", "science",
+    "work", "hidden", "shape", "curve", "dent", "hole", "gap", "wheel", "train",
+    "plane", "bridge", "car", "bottle", "escalator", "manhole", "reason",
+)
+
+
+def _is_english_title(title: str) -> bool:
+    if not title:
+        return False
+    # Reject non-Latin scripts (Tamil, Malayalam, Hindi, CJK) while allowing standard emojis
+    non_latin_letters = sum(1 for ch in title if 128 <= ord(ch) < 0x1F00 and ch.isalpha())
+    alpha_ascii = sum(1 for ch in title if ("a" <= ch <= "z") or ("A" <= ch <= "Z"))
+    return alpha_ascii >= 8 and non_latin_letters == 0
+
+
+def _is_relevant_short(title: str) -> bool:
+    if not _is_english_title(title):
+        return False
+    low = title.lower()
+    if any(w in low for w in NOISE_WORDS):
+        return False
+    return any(w in low for w in SIGNAL_WORDS)
 
 
 def _get_youtube():
@@ -60,26 +89,29 @@ def fetch_ricks_clips_titles(youtube, max_items: int = 12) -> list[dict]:
         return []
 
 
-def fetch_channel_winners(youtube, max_winners: int = 4) -> list[dict]:
-    """Fetch Akkii Clips' own top-viewed Shorts."""
+def fetch_channel_winners(youtube, max_winners: int = 8) -> list[dict]:
+    """Fetch Akkii Clips' public Shorts ranked by views (so winners guide future picks)."""
     try:
         ch = youtube.channels().list(part="contentDetails", mine=True).execute()
         items = ch.get("items") or []
         if not items:
             return []
         uploads_id = items[0]["contentDetails"]["relatedPlaylists"]["uploads"]
-        pl = youtube.playlistItems().list(part="contentDetails", playlistId=uploads_id, maxResults=20).execute()
+        pl = youtube.playlistItems().list(part="contentDetails", playlistId=uploads_id, maxResults=25).execute()
         vids = [it["contentDetails"]["videoId"] for it in pl.get("items", []) if it.get("contentDetails", {}).get("videoId")]
         if not vids:
             return []
-        stats = youtube.videos().list(part="snippet,statistics", id=",".join(vids)).execute()
+        stats = youtube.videos().list(part="snippet,statistics,status", id=",".join(vids)).execute()
         winners = []
         for v in stats.get("items", []):
+            if v.get("status", {}).get("privacyStatus") == "private":
+                continue
             sn = v.get("snippet", {})
             st = v.get("statistics", {})
             winners.append({
                 "title": sn.get("title", ""),
                 "views": int(st.get("viewCount", 0) or 0),
+                "likes": int(st.get("likeCount", 0) or 0),
             })
         winners.sort(key=lambda x: x["views"], reverse=True)
         return winners[:max_winners]
@@ -88,42 +120,52 @@ def fetch_channel_winners(youtube, max_winners: int = 4) -> list[dict]:
         return []
 
 
-def fetch_trending_engineering_shorts(youtube, max_results: int = 10) -> list[dict]:
-    """Fetch viral engineering/design paradox Shorts across YouTube."""
-    query = random.choice(QUERIES)
+def fetch_trending_engineering_shorts(youtube, max_results: int = 12) -> list[dict]:
+    """Fetch viral English engineering/design paradox Shorts across YouTube."""
+    picked_queries = random.sample(QUERIES, k=min(2, len(QUERIES)))
+    seen_titles = set()
+    out = []
     try:
-        for days in (30, 90, None):
-            kwargs = dict(
-                part="snippet",
-                q=query,
-                type="video",
-                videoDuration="short",
-                order="viewCount",
-                relevanceLanguage="en",
-                safeSearch="strict",
-                maxResults=15,
-            )
-            if days is not None:
-                kwargs["publishedAfter"] = (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")
-            res = youtube.search().list(**kwargs).execute()
-            vids = [it["id"]["videoId"] for it in res.get("items", []) if it.get("id", {}).get("videoId")]
-            if not vids:
-                continue
-            stats = youtube.videos().list(part="snippet,statistics", id=",".join(vids)).execute()
-            out = []
-            for v in stats.get("items", []):
-                sn = v.get("snippet", {})
-                st = v.get("statistics", {})
-                out.append({
-                    "title": sn.get("title", ""),
-                    "channel": sn.get("channelTitle", ""),
-                    "views": int(st.get("viewCount", 0) or 0),
-                    "query": query,
-                })
-            out.sort(key=lambda x: x["views"], reverse=True)
-            if len(out) >= 3:
-                return out[:max_results]
-        return []
+        for query in picked_queries:
+            for days in (60, 180, None):
+                kwargs = dict(
+                    part="snippet",
+                    q=query,
+                    type="video",
+                    videoDuration="short",
+                    order="viewCount",
+                    relevanceLanguage="en",
+                    regionCode="US",
+                    safeSearch="strict",
+                    maxResults=15,
+                )
+                if days is not None:
+                    kwargs["publishedAfter"] = (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")
+                res = youtube.search().list(**kwargs).execute()
+                vids = [it["id"]["videoId"] for it in res.get("items", []) if it.get("id", {}).get("videoId")]
+                if not vids:
+                    continue
+                stats = youtube.videos().list(part="snippet,statistics", id=",".join(vids)).execute()
+                found = 0
+                for v in stats.get("items", []):
+                    sn = v.get("snippet", {})
+                    st = v.get("statistics", {})
+                    title = sn.get("title", "")
+                    key = title.lower().strip()
+                    if not _is_relevant_short(title) or key in seen_titles:
+                        continue
+                    seen_titles.add(key)
+                    out.append({
+                        "title": title,
+                        "channel": sn.get("channelTitle", ""),
+                        "views": int(st.get("viewCount", 0) or 0),
+                        "query": query,
+                    })
+                    found += 1
+                if found >= 4:
+                    break
+        out.sort(key=lambda x: x["views"], reverse=True)
+        return out[:max_results]
     except Exception as exc:
         print(f"Warning: YouTube trending search failed ({exc}); continuing.", flush=True)
         return []
