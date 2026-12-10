@@ -698,22 +698,29 @@ let caps = [];
 export function buildCaptions(words) {
   const merged = [];
   for (const w of words) {
-    const raw = w.w.trim();
+    const raw = (w.w || '').trim();
+    const punct = (w.p || '').trim();
     if (raw.startsWith('-') && merged.length) {
-      merged[merged.length - 1] = { ...merged[merged.length - 1], w: merged[merged.length - 1].w + raw, e: w.e };
+      merged[merged.length - 1] = {
+        ...merged[merged.length - 1],
+        w: merged[merged.length - 1].w + raw,
+        p: punct || merged[merged.length - 1].p,
+        e: w.e,
+      };
     } else {
-      merged.push({ ...w, w: raw });
+      merged.push({ ...w, w: raw, p: punct });
     }
   }
+  const LEAD = 0.13;
   caps = merged.map((w, i) => {
     const nxt = merged[i + 1];
-    const clean = w.w.trim();
-    const hi = clean.replace(/[^A-Za-z]/g, '').length >= 6 || /!|\?/.test(clean);
+    const clean = `${w.w}${w.p || ''}`.replace(/["""]/g, '').trim();
+    const hi = /[!?\u2014]/.test(clean);
     return {
-      txt: clean.toUpperCase(),
+      txt: clean,
       hi,
-      s: Math.max(0, w.s - 0.04),
-      e: nxt ? Math.max(w.s + 0.12, nxt.s - 0.04) : w.e + 0.45,
+      s: Math.max(0, w.s - LEAD),
+      e: nxt ? Math.max(w.s + 0.12, nxt.s - LEAD) : w.e + 0.5,
     };
   });
 }
@@ -721,22 +728,23 @@ export function buildCaptions(words) {
 export function drawCaption(t) {
   const c = caps.find((x) => t >= x.s && t < x.e);
   if (!c) return;
-  const lt = t - c.s;
-  const pop = lt < 0.14 ? lerp(0.72, 1, eob(seg(lt, 0, 0.14))) : 1;
   ctx.save();
-  ctx.translate(540, 1410);
-  ctx.scale(pop, pop);
-  ctx.font = '900 104px Inter, sans-serif';
-  const fit = Math.min(1, 920 / Math.max(1, ctx.measureText(c.txt).width));
+  // Style spec: y = 70.5% (1354px), mixed/sentence case + punctuation, hard cut with no fade/pop
+  ctx.translate(540, 1354);
+  ctx.font = '900 88px Inter, sans-serif';
+  const fit = Math.min(1, 940 / Math.max(1, ctx.measureText(c.txt).width));
   ctx.scale(fit, fit);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
-  ctx.lineWidth = 22;
-  ctx.strokeStyle = C.ink;
-  ctx.strokeText(c.txt, 0, 6);
+  ctx.shadowColor = 'rgba(0,0,0,0.55)';
+  ctx.shadowBlur = 10;
+  ctx.shadowOffsetY = 5;
+  ctx.lineWidth = 18;
+  ctx.strokeStyle = '#080506';
   ctx.strokeText(c.txt, 0, 0);
-  ctx.fillStyle = c.hi ? C.gold : C.chalk;
+  ctx.shadowColor = 'transparent';
+  ctx.fillStyle = c.hi ? C.gold : '#FBFBF9';
   ctx.fillText(c.txt, 0, 0);
   ctx.restore();
 }

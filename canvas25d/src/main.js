@@ -21,29 +21,39 @@ function draw(t) {
   const d = Math.max(0.05, end - sh.at);
   const lt = t - sh.at;
 
-  // Snappy cut punch-in + subtle camera drift
-  const punch = 1 + 0.08 * (1 - eo(clamp(lt / 0.25)));
-  const drift = 1 + (sh.zoom ?? 0.04) * eio(clamp(lt / d));
-  const [cx, cy] = sh.cam || [540, 920];
+  // @RicksClips3000 camera grammar: continuous handheld push/pull + whip-pans + snap push-ins
+  const u = clamp(lt / d);
+  const camModes = ['push', 'whipL', 'pull', 'whipR'];
+  const mode = camModes[i % camModes.length];
+  const whipT = eo(clamp(lt / 0.17));
+  const panX = mode === 'whipL' ? (1 - whipT) * 95 : mode === 'whipR' ? -(1 - whipT) * 95 : 0;
+  const punch = i === 0 ? 1 + 0.05 * (1 - eo(clamp(lt / 0.22))) : (mode === 'pull' ? 1.07 - 0.06 * eio(u) : 1 + 0.06 * (1 - eo(clamp(lt / 0.2))));
+  const drift = 1.03 + (sh.zoom ?? (mode === 'push' ? 0.06 : 0.035)) * eio(u);
+  const hx = Math.sin(t * 2.1) * 5 + Math.cos(t * 3.7) * 3;
+  const hy = Math.cos(t * 1.9) * 4 + Math.sin(t * 2.9) * 2;
+  const hRot = Math.sin(t * 1.6) * 0.0045;
+  const defaultFocus = [[540, 880], [500, 840], [580, 900], [540, 800]][i % 4];
+  const [cx, cy] = sh.cam || defaultFocus;
   ctx.save();
-  ctx.translate(cx, cy);
+  ctx.translate(cx + hx + panX, cy + hy);
+  ctx.rotate(hRot);
   ctx.scale(punch * drift, punch * drift);
   ctx.translate(-cx, -cy);
   // Guarantee a bright sunlit set background even if sh.draw skips calling bg*()
-  if (sh.bg === 'outdoor') bgOutdoor(lt * 8, 0, t);
-  else if (sh.bg === 'lab') bgLab(0, 0);
-  else if (sh.bg !== 'custom') bgWorkshop(lt * 6, 0);
+  if (sh.bg === 'outdoor') bgOutdoor(lt * 10 + hx * 0.4, 0, t);
+  else if (sh.bg === 'lab') bgLab(hx * 0.3, 0);
+  else if (sh.bg !== 'custom') bgWorkshop(lt * 8 + hx * 0.4, 0);
   ctx.save();
   sh.draw(lt, d, t);
   ctx.restore();
-  if (sh.board) board({ pop: Math.min(1, lt * 5), ...sh.board });
+  if (sh.board) board({ pop: Math.min(1, lt * 6), ...sh.board });
   ctx.restore();
 
-  // Brief bright transition flash on hard cuts
+  // Brief crisp transition flash on hard cuts
   ctx.globalAlpha = 1;
-  if (i > 0 && lt < 0.09) {
+  if (i > 0 && lt < 0.07) {
     ctx.fillStyle = '#f4f1de';
-    ctx.globalAlpha = 0.42 * (1 - lt / 0.09);
+    ctx.globalAlpha = 0.32 * (1 - lt / 0.07);
     ctx.fillRect(0, 0, W, H);
     ctx.globalAlpha = 1;
   }
