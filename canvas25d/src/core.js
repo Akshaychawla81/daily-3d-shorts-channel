@@ -78,21 +78,27 @@ export function shadowEllipse(cx, cy, rx, ry, alpha = 0.18) {
 }
 
 export function bigText(txt, x, y, size = 76, fill = C.chalk, rot = 0, sc = 1) {
-  if (sc <= 0.01) return;
+  const safeSc = clamp(Number(sc) || 1, 0.01, 1.8);
+  const safeSize = clamp(Number(size) || 76, 16, 110);
+  const safeFill = typeof fill === 'string' && fill ? fill : C.chalk;
+  const safeRot = Number.isFinite(+rot) && Math.abs(+rot) <= 0.65 ? +rot : 0;
+  const str = String(txt ?? '');
+  if (!str) return;
   ctx.save();
   ctx.translate(x, y);
-  ctx.rotate(rot);
-  ctx.scale(sc, sc);
-  ctx.font = `900 ${size}px Inter, sans-serif`;
+  ctx.rotate(safeRot);
+  ctx.font = `900 ${safeSize}px Inter, sans-serif`;
+  const fit = Math.min(safeSc, 920 / Math.max(1, ctx.measureText(str).width));
+  ctx.scale(fit, fit);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
-  ctx.lineWidth = Math.max(10, size * 0.2);
+  ctx.lineWidth = Math.max(10, safeSize * 0.2);
   ctx.strokeStyle = C.ink;
-  ctx.strokeText(txt, 0, 4);
-  ctx.strokeText(txt, 0, 0);
-  ctx.fillStyle = fill;
-  ctx.fillText(txt, 0, 0);
+  ctx.strokeText(str, 0, 4);
+  ctx.strokeText(str, 0, 0);
+  ctx.fillStyle = safeFill;
+  ctx.fillText(str, 0, 0);
   ctx.restore();
 }
 
@@ -279,26 +285,32 @@ export function arrow25(x1, y1, x2, y2, col = C.terra, label = '', lw = 11) {
 }
 
 export function tag(txt, x, y, tx = null, ty = null, sc = 1, col = C.ochre) {
-  if (sc <= 0.02) return;
+  if (typeof tx === 'string') { col = tx; tx = null; ty = null; sc = 1; }
+  if (typeof sc === 'string') { col = sc; sc = 1; }
+  const safeSc = clamp(Number(sc) || 1, 0.01, 1.35);
+  const safeCol = typeof col === 'string' && col ? col : C.ochre;
+  const label = String(txt ?? '');
+  if (!label) return;
   ctx.save();
   // Only draw leader line when a real target point inside the canvas is specified
-  if (Number.isFinite(tx) && Number.isFinite(ty) && (tx > 20 || ty > 20)) {
+  if (Number.isFinite(+tx) && Number.isFinite(+ty) && (+tx > 20 || +ty > 20)) {
     ctx.strokeStyle = C.ink;
     ctx.lineWidth = 6;
-    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(tx, ty); ctx.stroke();
-    ctx.beginPath(); ctx.arc(tx, ty, 11 * sc, 0, Math.PI * 2); fillStroke(col, 4);
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(+tx, +ty); ctx.stroke();
+    ctx.beginPath(); ctx.arc(+tx, +ty, 11 * safeSc, 0, Math.PI * 2); fillStroke(safeCol, 4);
   }
 
   ctx.translate(x, y);
-  ctx.scale(sc, sc);
   ctx.font = '900 36px Inter, sans-serif';
-  const pw = ctx.measureText(txt).width + 46;
-  rr(-pw / 2, -32, pw, 64, 16);
-  fillStroke(col, 6);
+  const rawW = ctx.measureText(label).width + 46;
+  const fit = Math.min(safeSc, 880 / Math.max(1, rawW));
+  ctx.scale(fit, fit);
+  rr(-rawW / 2, -32, rawW, 64, 16);
+  fillStroke(safeCol, 6);
   ctx.fillStyle = C.ink;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(txt, 0, 2);
+  ctx.fillText(label, 0, 2);
   ctx.restore();
 }
 
@@ -499,10 +511,11 @@ export function bgLab(parX = 0, parY = 0) {
 
 // Bright Crisp Explanatory Diagram Card (top zone y=70..430) with optional inline custom vector diagram!
 export function board({ mode = 'diagram', title = '', sub = '', left = '', right = '', callout = '', pop = 1, drawGraphic = null } = {}) {
-  if (pop <= 0.01) return;
+  if (pop !== undefined && +pop <= 0.01) return;
+  const safePop = clamp(Number(pop) || 1, 0.01, 1.05);
   ctx.save();
-  ctx.translate(540, 255);
-  ctx.scale(pop, pop);
+  ctx.translate(540, 275);
+  ctx.scale(safePop * 0.96, safePop * 0.96);
 
   // Card shadow + clean bright ivory panel
   ctx.fillStyle = 'rgba(24,20,28,0.16)';

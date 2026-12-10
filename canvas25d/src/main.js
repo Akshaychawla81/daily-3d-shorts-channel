@@ -22,18 +22,22 @@ function draw(t) {
   const lt = t - sh.at;
 
   // @RicksClips3000 camera grammar: continuous handheld push/pull + whip-pans + snap push-ins
+  // Clamp sh.zoom/cam strictly so rogue LLM parameters never blow up or crop the diagram board.
   const u = clamp(lt / d);
   const camModes = ['push', 'whipL', 'pull', 'whipR'];
   const mode = camModes[i % camModes.length];
   const whipT = eo(clamp(lt / 0.17));
-  const panX = mode === 'whipL' ? (1 - whipT) * 95 : mode === 'whipR' ? -(1 - whipT) * 95 : 0;
-  const punch = i === 0 ? 1 + 0.05 * (1 - eo(clamp(lt / 0.22))) : (mode === 'pull' ? 1.07 - 0.06 * eio(u) : 1 + 0.06 * (1 - eo(clamp(lt / 0.2))));
-  const drift = 1.03 + (sh.zoom ?? (mode === 'push' ? 0.06 : 0.035)) * eio(u);
-  const hx = Math.sin(t * 2.1) * 5 + Math.cos(t * 3.7) * 3;
-  const hy = Math.cos(t * 1.9) * 4 + Math.sin(t * 2.9) * 2;
-  const hRot = Math.sin(t * 1.6) * 0.0045;
-  const defaultFocus = [[540, 880], [500, 840], [580, 900], [540, 800]][i % 4];
-  const [cx, cy] = sh.cam || defaultFocus;
+  const panX = mode === 'whipL' ? (1 - whipT) * 38 : mode === 'whipR' ? -(1 - whipT) * 38 : 0;
+  const shZoom = clamp(Number.isFinite(+sh.zoom) ? +sh.zoom : (mode === 'push' ? 0.045 : 0.025), 0, 0.06);
+  const punch = i === 0 ? 1 + 0.03 * (1 - eo(clamp(lt / 0.22))) : (mode === 'pull' ? 1.035 - 0.03 * eio(u) : 1 + 0.03 * (1 - eo(clamp(lt / 0.2))));
+  const drift = 1.015 + shZoom * eio(u);
+  const hx = Math.sin(t * 2.1) * 4 + Math.cos(t * 3.7) * 2;
+  const hy = Math.cos(t * 1.9) * 3 + Math.sin(t * 2.9) * 2;
+  const hRot = Math.sin(t * 1.6) * 0.003;
+  const defaultFocus = [[540, 740], [510, 720], [570, 750], [540, 700]][i % 4];
+  const rawCam = Array.isArray(sh.cam) && sh.cam.length >= 2 ? sh.cam : defaultFocus;
+  const cx = clamp(Number.isFinite(+rawCam[0]) ? +rawCam[0] : 540, 440, 640);
+  const cy = clamp(Number.isFinite(+rawCam[1]) ? +rawCam[1] : 740, 620, 880);
   ctx.save();
   ctx.translate(cx + hx + panX, cy + hy);
   ctx.rotate(hRot);
