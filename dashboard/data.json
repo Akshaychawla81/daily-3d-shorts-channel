@@ -2,8 +2,8 @@
   "channel": "Akkii Clips",
   "channel_url": "https://www.youtube.com/channel/UCA4fJtT9O09DaltHho4vujw",
   "schedule": "Daily at 8:30 PM IST",
-  "last_updated_ist": "2026-12-09 01:03:09 IST",
-  "total_uploaded": 5,
+  "last_updated_ist": "2026-12-10 07:07:53 IST",
+  "total_uploaded": 6,
   "total_reels": 0,
   "queued_count": 0,
   "uploads": [
@@ -50,6 +50,15 @@
       "video_id": "JIb5k1h58bE",
       "shorts_url": "https://youtube.com/shorts/JIb5k1h58bE",
       "title": "Why This Gas Can Has 3 Handles ⛽️ #Engineering",
+      "status": "uploaded"
+    },
+    {
+      "timestamp_ist": "2026-12-10 07:07:50 IST",
+      "channel_id": "UCA4fJtT9O09DaltHho4vujw",
+      "channel_title": "Akkii Clips",
+      "video_id": "6jWK2g67db4",
+      "shorts_url": "https://youtube.com/shorts/6jWK2g67db4",
+      "title": "Why Straight Pipes are Dangerous 🏗️ #Engineering #Physics",
       "status": "uploaded"
     }
   ]

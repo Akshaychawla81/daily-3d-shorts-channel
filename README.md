@@ -34,13 +34,14 @@ In the browser sign-in prompt, **select your new YouTube channel**. It saves `C:
 ## Live Upload Report (Auto-Updated)
 
 - **Channel:** Akkii Clips
-- **Total Uploaded (YouTube):** 5
+- **Total Uploaded (YouTube):** 6
 - **Total Cross-Posted (Instagram Reels):** 0
-- **Total Runs Logged:** 5
-- **Last Updated:** 2026-12-09 01:03:09 IST
+- **Total Runs Logged:** 6
+- **Last Updated:** 2026-12-10 07:07:53 IST
 
 | Date (IST) | Title | Status | YouTube | Instagram |
 |---|---|---|---|---|
+| 2026-12-10 07:07:50 IST | Why Straight Pipes are Dangerous 🏗️ #Engineering #Physics | uploaded | [Watch Short](https://youtube.com/shorts/6jWK2g67db4) | - |
 | 2026-12-09 00:57:35 IST | Why This Gas Can Has 3 Handles ⛽️ #Engineering | uploaded | [Watch Short](https://youtube.com/shorts/JIb5k1h58bE) | - |
 | 2026-12-09 00:57:34 IST | Why Gas Pumps Stop Automatically ⛽️ #Engineering #Shorts | uploaded | [Watch Short](https://youtube.com/shorts/z5l6F_w0QgI) | - |
 | 2026-12-07 18:17:31 IST | Why Tape Measures Are Curved 📏 #Engineering #Shorts | uploaded | [Watch Short](https://youtube.com/shorts/_wSkm64J-6M) | - |
