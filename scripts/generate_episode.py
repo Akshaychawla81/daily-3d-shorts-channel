@@ -79,8 +79,8 @@ def validate_episode(ep: dict) -> tuple[dict, str]:
 
     script = (ep.get("script") or "").strip()
     words = script.split()
-    if not (175 <= len(words) <= 255):
-        raise ValueError(f"Script word count {len(words)} outside 175-255 range for 60s Short")
+    if not (150 <= len(words) <= 215):
+        raise ValueError(f"Script word count {len(words)} outside 150-215 range for 45-52s Short")
     upper = script.upper()
     for banned in ("SUBSCRIBE", "FOLLOW FOR MORE", "LIKE AND", "LINK IN BIO", "RICKS CLIPS", "POPZAP"):
         if banned in upper:
@@ -191,21 +191,23 @@ Available helpers inside `canvas25d/src/core.js` (imported via `import * as K fr
 - Colors `C`: `C.ochre`, `C.cobalt`, `C.cobaltMid`, `C.chalk`, `C.cream`, `C.terra`, `C.terraDark`, `C.ink`, `C.teal`, `C.tealLight`, `C.red`, `C.redLight`, `C.gold`, `C.wood`, `C.steel`, `C.steelDark`.
 - Word timing: `Wd('word', 0)` gives the exact start second of any word in `script`! Always guard monotonic shot cuts (e.g. `at: Math.max(prev + 1.5, Wd('word', 0) - 0.12)`). Never use hyphenated words in `Wd()` or `sfx`.
 
-Story & RicksClips-Matched Pacing Rules (MUTE-PROOF — FAST CUTS, ZERO FILLER!):
-1. Script: 205-235 words (~60s at 215-225 WPM), strict 5-beat tension:
-   - Beat 1 (0-4.5s, 9-13 punchy opening words!): Start IN MEDIA RES with a bold challenge or disaster/paradox ("Flatten that dimple and glass shatters...") — NEVER start with "Have you ever wondered...".
-   - Beat 2 (4.5-18s): Skeptic tries the "obvious" smooth/flat version ("Just make it flat!").
-   - Beat 3 (18-35s): Escalation & failure (`K.heatGlow`, `K.sparks`, stress cracks, `face: 'shock'`).
-   - Beat 4 (35-48s): Re-hook & physics twist (`K.lens` zooming right into invisible stress/airflow/force vectors!).
-   - Beat 5 (48-60s): Satisfying mechanism payoff ending cleanly on the final line. ZERO CTAs.
-2. Provide 12 to 15 distinct rapid-cut visual shots in `shots_25d_js` (~2.8-4.8s per shot, ~14 cuts/min matching `@RicksClips3000` retention pacing!). Ensure shots start at `at: 0` and lock every cut to a spoken keyword via `Math.max(prev + 1.5, Wd('word', 0) - 0.13)`.
-3. EVERY single shot MUST set `bg: 'workshop'|'outdoor'|'lab'` (optionally `cam: [cx, cy]` for close-ups on `K.lens` or hero props!) AND draw:
+Story & High-Retention RicksClips Pacing Rules (WIN FRAME 0 — TARGET 60%+ STAYED TO WATCH!):
+1. Script: 165-185 words (~45-51s at 218 WPM — ZERO filler so viewers finish & loop!), strict 5-beat tension:
+   - Beat 1 (0-3.5s, 9-12 punchy opening words!): Start IN MEDIA RES with a bold challenge or visual shock ("Flatten that dimple and the whole bottle explodes...") — NEVER start with "Have you ever wondered...".
+   - Beat 2 (3.5-14s): Skeptic tries the "obvious" smooth/flat version ("Just make it flat!").
+   - Beat 3 (14-27s): Escalation & failure (`K.heatGlow`, `K.sparks`, stress cracks, `face: 'shock'`).
+   - Beat 4 (27-38s): Re-hook & physics twist (`K.lens` zooming right into invisible stress/airflow/force vectors!).
+   - Beat 5 (38-48s): Crisp mechanism payoff ending cleanly on the final punchline (NO CTAs).
+2. Provide 11 to 14 distinct rapid-cut visual shots in `shots_25d_js` (~2.6-4.2s per shot, ~15 cuts/min!). Start shot 1 at `at: 0` and lock every cut to a spoken keyword via `Math.max(prev + 1.4, Wd('word', 0) - 0.13)`.
+3. CRITICAL FRAME-0 HOOK RULE (FOR MUTE FEED SCROLLERS — NO FADE/POP-IN ON SHOT 1!):
+   - On Shot 1 (`s1`, `at: 0`), draw `K.board({{ mode: 'compare'|'alert', title: '<4-6 WORDS>', left, right, callout, pop: 1 }})`, center prop, `K.arrow25`, and `K.tag` ALL at **100% scale from `lt = 0`** (NEVER use `seg(lt, 0, 0.3)` or `pop < 1` on Shot 1 — `t = 0.00s` is what decides Stayed-to-Watch!), and animate motion immediately from `lt = 0`.
+4. EVERY single shot MUST set `bg: 'workshop'|'outdoor'|'lab'` (optionally `cam: [cx, cy]`) AND draw:
    a) `K.board({{ mode, title, sub, callout, pop }})` (include `sub` OR `left`+`right` OR rich `drawGraphic` — NEVER omit `K.board` or leave it empty!)
    b) BOTH or one `K.engineer(...)` beside the workbench (`x=185` / `x=895`, `y=1120`)
    c) A large unmistakable 2.5D subject RIGHT AT SCREEN CENTER (`cx=540, cy=780..1040`, width `~300..460px`) built from `K.box25` / `K.sphere25` / `K.pendulum25` / `K.wheel25` / custom `ctx` shapes + animated force arrows/tags synced to `lt` and `t`!
    d) At least 2 `K.lens(...)` magnifying zoom cutaways showing internal physics clearly!
    e) Remember `K.tag(txt, x, y, targetX, targetY, sc, col)`: always pass valid canvas coords `targetX, targetY` (e.g. `540, 880`) AND `sc`!
-4. Captions render automatically at `y=1354` (70.5% height) — keep all characters, diagrams, and props above `y=1200`!
+5. Captions render automatically at `y=1354` (70.5% height) — keep all characters, diagrams, and props above `y=1200`!
 
 JSON schema:
 {{
@@ -218,7 +220,7 @@ JSON schema:
   "speed": 1.18,
   "music_mode": "marimba",
   "music_bpm": 116,
-  "script": "195-235 word script...",
+  "script": "165-185 word script...",
   "sfx": [["hammer_hit.wav", "simpleWord"], ["whoosh.wav", "laterWord"], ["ding.wav", "payoffWord"]],
   "shots_25d_js": "import {{ ctx, C, clamp, lerp, seg, eo, eio, eob, Wd, bigText }} from './core.js';\\nimport * as K from './core.js';\\nexport function buildShots() {{ const S = []; S.push({{ id: 's1', at: 0, bg: 'workshop', draw(lt, d, t) {{ ... }} }}); return {{ shots: S }}; }}"
 }}"""

@@ -46,8 +46,9 @@ export const eob = (x) => { const c = 1.70158; return 1 + (c + 1) * (x - 1) ** 3
 export const rnd = (i) => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
 
 // Word timing & narration helpers
-export const T = { dur: 10, words: [] };
+export const T = { dur: 10, words: [], shotIdx: 0 };
 export function setTiming(words, dur) { T.words = words; T.dur = dur; }
+export function setShotIndex(i) { T.shotIdx = i; }
 export function Wd(word, n = 0) {
   if (word === '__START__') return 0;
   const clean = String(word).replace(/[^\w'-]/g, '').toLowerCase();
@@ -287,7 +288,8 @@ export function arrow25(x1, y1, x2, y2, col = C.terra, label = '', lw = 11) {
 export function tag(txt, x, y, tx = null, ty = null, sc = 1, col = C.ochre) {
   if (typeof tx === 'string') { col = tx; tx = null; ty = null; sc = 1; }
   if (typeof sc === 'string') { col = sc; sc = 1; }
-  const safeSc = clamp(Number(sc) || 1, 0.01, 1.35);
+  let safeSc = clamp(Number.isFinite(+sc) ? +sc : 1, 0.01, 1.35);
+  if (T.shotIdx === 0 && safeSc < 0.92) safeSc = 0.92;
   const safeCol = typeof col === 'string' && col ? col : C.ochre;
   const label = String(txt ?? '');
   if (!label) return;
@@ -367,7 +369,10 @@ export function speedLines(cx = 540, cy = 860, strength = 1, t = 0) {
 
 // Circular magnifying glass / zoom-in physics lens
 export function lens(cx, cy, r = 135, tx = null, ty = null, title = '', pop = 1, drawInside = null) {
-  if (pop <= 0.02) return;
+  let safePop = clamp(Number.isFinite(+pop) ? +pop : 1, 0, 1.1);
+  if (T.shotIdx === 0 && safePop < 0.92) safePop = 0.92;
+  if (safePop <= 0.02) return;
+  pop = safePop;
   ctx.save();
   if (tx !== null && ty !== null) {
     ctx.strokeStyle = C.ink;
@@ -511,8 +516,10 @@ export function bgLab(parX = 0, parY = 0) {
 
 // Bright Crisp Explanatory Diagram Card (top zone y=70..430) with optional inline custom vector diagram!
 export function board({ mode = 'diagram', title = '', sub = '', left = '', right = '', callout = '', pop = 1, drawGraphic = null } = {}) {
-  if (pop !== undefined && +pop <= 0.01) return;
-  const safePop = clamp(Number(pop) || 1, 0.01, 1.05);
+  let rawPop = Number.isFinite(+pop) ? +pop : 1;
+  if (T.shotIdx === 0 && rawPop < 0.96) rawPop = 1;
+  if (rawPop <= 0.01) return;
+  const safePop = clamp(rawPop, 0.01, 1.05);
   ctx.save();
   ctx.translate(540, 275);
   ctx.scale(safePop * 0.96, safePop * 0.96);

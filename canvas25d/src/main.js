@@ -1,5 +1,5 @@
 // Main loop for Akkii Clips 2.5D Canvas engine (loads ../src/films/episode/words.json + ./shots.js).
-import { W, H, setCtx, ctx, clamp, eo, eio, setTiming, buildCaptions, drawCaption, bgWorkshop, bgOutdoor, bgLab, board } from './core.js';
+import { W, H, setCtx, ctx, clamp, eo, eio, setTiming, setShotIndex, buildCaptions, drawCaption, bgWorkshop, bgOutdoor, bgLab, board } from './core.js';
 import { buildShots } from './shots.js';
 
 const cv = document.getElementById('cv');
@@ -16,6 +16,7 @@ function draw(t) {
   const S = OP._shots;
   let i = S.length - 1;
   while (i > 0 && S[i].at > t) i--;
+  setShotIndex(i);
   const sh = S[i];
   const end = i < S.length - 1 ? S[i + 1].at : OP.duration();
   const d = Math.max(0.05, end - sh.at);
@@ -29,7 +30,7 @@ function draw(t) {
   const whipT = eo(clamp(lt / 0.17));
   const panX = mode === 'whipL' ? (1 - whipT) * 38 : mode === 'whipR' ? -(1 - whipT) * 38 : 0;
   const shZoom = clamp(Number.isFinite(+sh.zoom) ? +sh.zoom : (mode === 'push' ? 0.045 : 0.025), 0, 0.06);
-  const punch = i === 0 ? 1 + 0.03 * (1 - eo(clamp(lt / 0.22))) : (mode === 'pull' ? 1.035 - 0.03 * eio(u) : 1 + 0.03 * (1 - eo(clamp(lt / 0.2))));
+  const punch = i === 0 ? 1 : (mode === 'pull' ? 1.035 - 0.03 * eio(u) : 1 + 0.03 * (1 - eo(clamp(lt / 0.2))));
   const drift = 1.015 + shZoom * eio(u);
   const hx = Math.sin(t * 2.1) * 4 + Math.cos(t * 3.7) * 2;
   const hy = Math.cos(t * 1.9) * 3 + Math.sin(t * 2.9) * 2;
@@ -50,7 +51,7 @@ function draw(t) {
   ctx.save();
   sh.draw(lt, d, t);
   ctx.restore();
-  if (sh.board) board({ pop: Math.min(1, lt * 6), ...sh.board });
+  if (sh.board) board({ pop: i === 0 ? 1 : Math.min(1, 0.72 + lt * 3.5), ...sh.board });
   ctx.restore();
 
   // Brief crisp transition flash on hard cuts
