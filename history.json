@@ -5,7 +5,8 @@
     "The Secret Geometry of Tape Measures",
     "The Invisible Gas Sensor",
     "The Genius of the Jerrycan",
-    "The Pipe That Refuses to Stay Straight"
+    "The Pipe That Refuses to Stay Straight",
+    "Why Soda Cans Have Domed Bottoms"
   ],
   "uploads": [
     {
@@ -43,6 +44,12 @@
       "date_ist": "2026-12-10 07:07:50 IST",
       "slug": "the-pipe-that-flexes",
       "title": "Why Straight Pipes are Dangerous 🏗️ #Engineering #Physics",
+      "privacy": "public"
+    },
+    {
+      "date_ist": "2026-12-11 10:01:57 IST",
+      "slug": "why-soda-cans-are-domed",
+      "title": "Why Soda Cans Have Domed Bottoms #Engineering #Shorts",
       "privacy": "public"
     }
   ]

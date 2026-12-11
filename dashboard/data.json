@@ -2,8 +2,8 @@
   "channel": "Akkii Clips",
   "channel_url": "https://www.youtube.com/channel/UCA4fJtT9O09DaltHho4vujw",
   "schedule": "Daily at 8:30 PM IST",
-  "last_updated_ist": "2026-12-10 07:07:53 IST",
-  "total_uploaded": 6,
+  "last_updated_ist": "2026-12-11 10:02:00 IST",
+  "total_uploaded": 7,
   "total_reels": 0,
   "queued_count": 0,
   "uploads": [
@@ -59,6 +59,15 @@
       "video_id": "6jWK2g67db4",
       "shorts_url": "https://youtube.com/shorts/6jWK2g67db4",
       "title": "Why Straight Pipes are Dangerous 🏗️ #Engineering #Physics",
+      "status": "uploaded"
+    },
+    {
+      "timestamp_ist": "2026-12-11 10:01:57 IST",
+      "channel_id": "UCA4fJtT9O09DaltHho4vujw",
+      "channel_title": "Akkii Clips",
+      "video_id": "gxlcTcXcJQo",
+      "shorts_url": "https://youtube.com/shorts/gxlcTcXcJQo",
+      "title": "Why Soda Cans Have Domed Bottoms #Engineering #Shorts",
       "status": "uploaded"
     }
   ]
