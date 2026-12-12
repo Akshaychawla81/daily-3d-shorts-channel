@@ -6,7 +6,8 @@
     "The Invisible Gas Sensor",
     "The Genius of the Jerrycan",
     "The Pipe That Refuses to Stay Straight",
-    "Why Soda Cans Have Domed Bottoms"
+    "Why Soda Cans Have Domed Bottoms",
+    "Why Wine Bottles Need Dents"
   ],
   "uploads": [
     {
@@ -50,6 +51,12 @@
       "date_ist": "2026-12-11 10:01:57 IST",
       "slug": "why-soda-cans-are-domed",
       "title": "Why Soda Cans Have Domed Bottoms #Engineering #Shorts",
+      "privacy": "public"
+    },
+    {
+      "date_ist": "2026-12-12 09:50:22 IST",
+      "slug": "why-wine-bottles-need-dents",
+      "title": "Why Wine Bottles Need Dents #Shorts #Engineering",
       "privacy": "public"
     }
   ]

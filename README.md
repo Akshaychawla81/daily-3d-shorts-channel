@@ -34,13 +34,14 @@ In the browser sign-in prompt, **select your new YouTube channel**. It saves `C:
 ## Live Upload Report (Auto-Updated)
 
 - **Channel:** Akkii Clips
-- **Total Uploaded (YouTube):** 7
+- **Total Uploaded (YouTube):** 8
 - **Total Cross-Posted (Instagram Reels):** 0
-- **Total Runs Logged:** 7
-- **Last Updated:** 2026-12-11 10:02:00 IST
+- **Total Runs Logged:** 8
+- **Last Updated:** 2026-12-12 09:50:25 IST
 
 | Date (IST) | Title | Status | YouTube | Instagram |
 |---|---|---|---|---|
+| 2026-12-12 09:50:22 IST | Why Wine Bottles Need Dents #Shorts #Engineering | uploaded | [Watch Short](https://youtube.com/shorts/PsRyOMKbfzo) | - |
 | 2026-12-11 10:01:57 IST | Why Soda Cans Have Domed Bottoms #Engineering #Shorts | uploaded | [Watch Short](https://youtube.com/shorts/gxlcTcXcJQo) | - |
 | 2026-12-10 07:07:50 IST | Why Straight Pipes are Dangerous 🏗️ #Engineering #Physics | uploaded | [Watch Short](https://youtube.com/shorts/6jWK2g67db4) | - |
 | 2026-12-09 00:57:35 IST | Why This Gas Can Has 3 Handles ⛽️ #Engineering | uploaded | [Watch Short](https://youtube.com/shorts/JIb5k1h58bE) | - |

@@ -2,8 +2,8 @@
   "channel": "Akkii Clips",
   "channel_url": "https://www.youtube.com/channel/UCA4fJtT9O09DaltHho4vujw",
   "schedule": "Daily at 8:30 PM IST",
-  "last_updated_ist": "2026-12-11 10:02:00 IST",
-  "total_uploaded": 7,
+  "last_updated_ist": "2026-12-12 09:50:25 IST",
+  "total_uploaded": 8,
   "total_reels": 0,
   "queued_count": 0,
   "uploads": [
@@ -68,6 +68,15 @@
       "video_id": "gxlcTcXcJQo",
       "shorts_url": "https://youtube.com/shorts/gxlcTcXcJQo",
       "title": "Why Soda Cans Have Domed Bottoms #Engineering #Shorts",
+      "status": "uploaded"
+    },
+    {
+      "timestamp_ist": "2026-12-12 09:50:22 IST",
+      "channel_id": "UCA4fJtT9O09DaltHho4vujw",
+      "channel_title": "Akkii Clips",
+      "video_id": "PsRyOMKbfzo",
+      "shorts_url": "https://youtube.com/shorts/PsRyOMKbfzo",
+      "title": "Why Wine Bottles Need Dents #Shorts #Engineering",
       "status": "uploaded"
     }
   ]
