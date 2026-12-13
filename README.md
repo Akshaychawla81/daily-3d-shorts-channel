@@ -34,13 +34,14 @@ In the browser sign-in prompt, **select your new YouTube channel**. It saves `C:
 ## Live Upload Report (Auto-Updated)
 
 - **Channel:** Akkii Clips
-- **Total Uploaded (YouTube):** 8
+- **Total Uploaded (YouTube):** 9
 - **Total Cross-Posted (Instagram Reels):** 0
-- **Total Runs Logged:** 8
-- **Last Updated:** 2026-12-12 09:50:25 IST
+- **Total Runs Logged:** 9
+- **Last Updated:** 2026-12-13 08:32:43 IST
 
 | Date (IST) | Title | Status | YouTube | Instagram |
 |---|---|---|---|---|
+| 2026-12-13 08:32:42 IST | Why Shipping Containers Are Ribbed #Shorts #Engineering | uploaded | [Watch Short](https://youtube.com/shorts/0SosmMmh4gA) | - |
 | 2026-12-12 09:50:22 IST | Why Wine Bottles Need Dents #Shorts #Engineering | uploaded | [Watch Short](https://youtube.com/shorts/PsRyOMKbfzo) | - |
 | 2026-12-11 10:01:57 IST | Why Soda Cans Have Domed Bottoms #Engineering #Shorts | uploaded | [Watch Short](https://youtube.com/shorts/gxlcTcXcJQo) | - |
 | 2026-12-10 07:07:50 IST | Why Straight Pipes are Dangerous 🏗️ #Engineering #Physics | uploaded | [Watch Short](https://youtube.com/shorts/6jWK2g67db4) | - |
