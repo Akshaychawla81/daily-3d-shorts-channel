@@ -1,5 +1,11 @@
-"""Generate an original 58-63s engineering/science paradox episode.json AND word-synced 2.5D Canvas shots.js
-using GEMINI_API_KEY, validated with capture.mjs check (0 JS errors, 100% topic-specific visuals)."""
+"""Generate an original 45-52s @RicksClips3000-paced engineering/science paradox episode
+using GEMINI_API_KEY + live @RicksClips3000 & channel winner signals.
+
+Supports:
+  --engine 3d  (default) -> episode.json + customProp.ts (Three.js + Remotion), checked with tsc --noEmit
+  --engine 25d           -> episode.json + shots.js (2.5D Canvas engine), checked with node + capture.mjs
+"""
+import argparse
 import json
 import os
 import re
@@ -11,6 +17,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 HISTORY_FILE = ROOT / "history.json"
+EP_DIR = ROOT / "src" / "films" / "episode"
+CUSTOM_PROP_FILE = EP_DIR / "customProp.ts"
 SHOTS_25D_FILE = ROOT / "canvas25d" / "src" / "shots.js"
 CAPTURE_25D = ROOT / "canvas25d" / "tools" / "capture.mjs"
 DEFAULT_MODELS = [
@@ -22,6 +30,10 @@ DEFAULT_MODELS = [
     if m.strip()
 ]
 
+VALID_SCENES = {"workshop", "outdoor", "lab", "cabin"}
+VALID_FACES = {"neutral", "smug", "determined", "angry", "laugh", "shock", "worried", "blow", "smirk", "sleepy"}
+VALID_ARMS = {"down", "hips", "point", "up", "lantern", "cross", "hammer", "blow", "belly", "flail", "coin", "shrug", "grope", "fan", "cough", "raise", "hang", "match", "knock"}
+VALID_HATS = {"flatcap", "tophat", "cap", "beanie", "goggles", "hood", "pilot", "none"}
 VALID_SFX = {"hammer_hit.wav", "whoosh.wav", "pop.wav", "ding.wav", "boom.wav"}
 
 
@@ -72,11 +84,7 @@ def extract_json(raw: str) -> dict:
     return json.loads(raw)
 
 
-def validate_episode(ep: dict) -> tuple[dict, str]:
-    shots_js = (ep.pop("shots_25d_js", "") or "").strip()
-    if "buildShots" not in shots_js or "export function buildShots" not in shots_js:
-        raise ValueError("Missing shots_25d_js exporting buildShots()")
-
+def normalize_common(ep: dict) -> tuple[dict, set[str]]:
     script = (ep.get("script") or "").strip()
     words = script.split()
     if not (150 <= len(words) <= 215):
@@ -86,7 +94,7 @@ def validate_episode(ep: dict) -> tuple[dict, str]:
         if banned in upper:
             raise ValueError(f"Banned CTA/brand phrase in script: {banned}")
 
-    script_norm = {re.sub(r"[^\w']", "", w).lower() for w in words}
+    script_norm = {re.sub(r"[^\w'-]", "", w).lower() for w in words}
     clean_sfx = []
     for ev in ep.get("sfx", [])[:5]:
         if isinstance(ev, list) and len(ev) >= 2 and ev[0] in VALID_SFX and "-" not in str(ev[1]):
@@ -103,25 +111,78 @@ def validate_episode(ep: dict) -> tuple[dict, str]:
         suffix = " #Shorts"
         yt_title = yt_title[: 100 - len(suffix)].rstrip() + suffix
     ep["yt_title"] = yt_title[:100]
+    return ep, script_norm
+
+
+def validate_3d_episode(ep: dict) -> tuple[dict, str]:
+    prop_ts = (ep.pop("custom_prop_ts", "") or "").strip()
+    if "buildCustomProp" not in prop_ts or "THREE" not in prop_ts:
+        raise ValueError("Missing valid custom_prop_ts exporting buildCustomProp(parent: THREE.Object3D)")
+    ep, script_norm = normalize_common(ep)
+
+    cast = ep.get("cast") or {}
+    if not cast:
+        raise ValueError("Missing cast")
+    for _, v in cast.items():
+        if v.get("hat") not in VALID_HATS:
+            v["hat"] = "goggles"
+        v.setdefault("skin", "#f6dec2")
+
+    shots = ep.get("shots") or []
+    if len(shots) < 8:
+        raise ValueError(f"Need at least 8 rapid-cut shots for 3D Remotion, got {len(shots)}")
+    for i, s in enumerate(shots):
+        if s.get("scene") not in VALID_SCENES:
+            s["scene"] = "workshop"
+        s["prop_state"] = str(s.get("prop_state") or "default").strip()
+        if not s.get("diagram"):
+            s["diagram"] = {
+                "mode": "diagram",
+                "title": s.get("sign_title") or ep.get("title", "HOW IT WORKS"),
+                "subtitle": s.get("sign_sub") or "",
+            }
+        if i == 0:
+            s["start_word"] = "__START__"
+        else:
+            sw = re.sub(r"[^\w'-]", "", str(s.get("start_word", ""))).lower()
+            if sw not in script_norm:
+                raise ValueError(f"Shot {i} start_word '{s.get('start_word')}' not found in script")
+        for a in s.get("actors", []):
+            if a.get("who") not in cast:
+                a["who"] = next(iter(cast))
+            if a.get("face") not in VALID_FACES:
+                a["face"] = "determined"
+            if a.get("arms") not in VALID_ARMS:
+                a["arms"] = "point"
+    return ep, prop_ts
+
+
+def validate_25d_episode(ep: dict) -> tuple[dict, str]:
+    shots_js = (ep.pop("shots_25d_js", "") or "").strip()
+    if "buildShots" not in shots_js or "export function buildShots" not in shots_js:
+        raise ValueError("Missing shots_25d_js exporting buildShots()")
+    ep, _ = normalize_common(ep)
     return ep, shots_js
+
+
+def verify_typescript() -> tuple[bool, str]:
+    npx = "npx.cmd" if os.name == "nt" else "npx"
+    proc = subprocess.run([npx, "tsc", "--noEmit"], cwd=str(ROOT), capture_output=True, text=True)
+    return proc.returncode == 0, (proc.stdout + "\n" + proc.stderr).strip()
 
 
 def verify_25d_js() -> tuple[bool, str]:
     chk = subprocess.run(["node", "--check", str(SHOTS_25D_FILE)], cwd=str(ROOT), capture_output=True, text=True)
     if chk.returncode != 0:
         return False, (chk.stdout + "\n" + chk.stderr).strip()
-    if (ROOT / "src" / "films" / "episode" / "words.json").exists():
+    if (EP_DIR / "words.json").exists():
         sim = subprocess.run(["node", str(CAPTURE_25D), "check"], cwd=str(ROOT), capture_output=True, text=True)
         if sim.returncode != 0 or "CHECK OK" not in sim.stdout:
             return False, (sim.stdout + "\n" + sim.stderr).strip()
     return True, ""
 
 
-def generate_episode(requested_topic: str = "") -> Path:
-    api_key = os.environ.get("GEMINI_API_KEY", "").lstrip("\ufeff").strip()
-    if not api_key:
-        raise RuntimeError("Missing GEMINI_API_KEY")
-
+def build_topic_context(requested_topic: str) -> tuple[str, str, list[str]]:
     history = json.loads(HISTORY_FILE.read_text(encoding="utf-8")) if HISTORY_FILE.exists() else {"topics": [], "uploads": []}
     past = list({*history.get("topics", []), *[u.get("title", "") for u in history.get("uploads", []) if u.get("title")]})
 
@@ -151,63 +212,98 @@ def generate_episode(requested_topic: str = "") -> Path:
     topic_line = f"Use this exact engineering/science paradox topic: {requested_topic}" if requested_topic else (
         "Pick ONE viral everyday-object engineering/geometry curiosity topic inspired by the live trending titles below AND strictly matching the proven formula of Akkii Clips' top performers ('Why Golf Balls Need Dents' & 'Why Tape Measures Are Curved').\n"
         "TOPIC SELECTION RULES:\n"
-        "- MUST be an instantly recognizable everyday object with a counter-intuitive visible shape or detail viewers can picture in 1 second (examples of the archetype — DO NOT repeat past topics: escalator side brushes, round manhole covers, curved sofa/Pringles saddle geometry, train wheel cones, corrugated shipping containers, soda can domed bottoms, bridge expansion gaps, wine bottle punt dimples, tire tread channels, tiny holes in padlock bottoms, ribbed plastic bottles, airplane winglet tips).\n"
-        "- NEVER pick abstract warnings or vague hardware jargon (bad examples: 'Straight Pipes are Dangerous', '3 Handles').\n"
+        "- MUST be an instantly recognizable everyday object with a counter-intuitive visible shape or detail viewers can picture in 1 second (examples of the archetype — DO NOT repeat past topics: escalator side brushes, round manhole covers, Pringles saddle curve, corrugated shipping containers, soda can domed bottoms, bridge expansion gaps, wine bottle punt dimples, tire tread channels, tiny holes in padlock bottoms, airplane winglet tips).\n"
+        "- NEVER pick abstract warnings or vague hardware jargon.\n"
         "- `yt_title` MUST be punchy and concise (<= 65 chars + `#Engineering #Shorts` or `#Shorts`) in the pattern: 'Why [Everyday Object] [Are/Have/Need] [Surprising Physical Feature] #Shorts'.\n"
         "- Make it 100% original (never copy another creator's script verbatim) and NOT in the Already used topics list."
     )
+    return topic_line, signals_block, past
 
-    err_note = ""
-    for attempt in range(3):
-        prompt = f"""You create 60-second animated engineering/science story Shorts in a high-retention 5-beat narrative style for our **2.5D Canvas engine** (Sunlit Ochre `#e9c46a` & Cobalt `#1d3557`).
+
+def build_3d_prompt(topic_line: str, signals_block: str, past: list[str], err_note: str) -> str:
+    return f"""You create high-retention 45-52s animated 3D engineering/science story Shorts rendered in **Three.js + Remotion** (`Sunlit Ochre #e9c46a & Cobalt #1d3557`, stylized chibi engineers, `@RicksClips3000` pacing).
 {topic_line}
 {signals_block}
 Already used topics (DO NOT REPEAT): {json.dumps(past)}
 {err_note}
 
-Return ONLY ONE valid JSON object containing episode metadata (`script`, `sfx`, etc.) AND complete bespoke JavaScript module code (`shots_25d_js`) for `canvas25d/src/shots.js` that animates the EXACT physical subject and words spoken!
+Return ONLY ONE valid JSON object (no markdown outside JSON fences) containing BOTH the episode storyboard (`shots`, `cast`, `script`) AND custom TypeScript Three.js code (`custom_prop_ts`) that builds and animates the ACTUAL physical 3D object!
 
-Available helpers inside `canvas25d/src/core.js` (imported via `import * as K from './core.js';` and `import {{ ctx, C, clamp, lerp, seg, eo, ei, eio, eob, rnd, Wd, wordAt, bigText }} from './core.js';`):
-- Bright Sunlit Backgrounds (3-layer parallax + studio spotlights + warm floor/workbench at y~1080):
-  - `K.bgWorkshop(parX, parY)`
-  - `K.bgOutdoor(parX, parY, t)`
-  - `K.bgLab(parX, parY)`
-- Top explanatory ivory diagram card (fits cleanly at y=70..430, supports custom inline vector graphics via `drawGraphic`!):
-  - `K.board({{ mode: 'diagram'|'compare'|'alert', title, sub, left, right, callout, pop, drawGraphic }})` (when providing `drawGraphic() {{ ... }}`, origin `(0,0)` is center of the white card: `x in [-410, 410]`, `y in [-45, 80]`)
-- Magnifying Cutaway Lens (CRITICAL for self-explanatory close-ups of invisible physics — stresses, gaps, heat, friction, cross-sections!):
-  - `K.lens(cx, cy, r, targetX, targetY, 'ZOOM TITLE', pop, (r) => {{ /* draw zoomed cross-section inside (0,0) */ }})`
-- Expressive chibi engineers (`who: 'hero'|'skeptic'`):
-  - `K.engineer({{ who, x, y: 1120, s: 0.95, face: 'neutral'|'determined'|'laugh'|'shock'|'worried'|'smug', armL, armR, talk: true|false, t }})`
-  - Keep Hero near `x=185` and Skeptic near `x=895` so the center (`x=340..740`, `y=650..1080`) showcases the animated 2.5D physical mechanism!
-- 2.5D perspective primitives & cel-shaded VFX (ALL take DIRECT SCREEN PIXEL coordinates! Center stage above workbench is `x=540, y=880`, range `x=360..720, y=540..1080`):
-  - `K.box25(cx, cy, w, h, d, topCol, frontCol, sideCol, sideView=0.25)` — e.g. `K.box25(540, 860, 180, 420, 90, C.steel, C.cobalt, C.cobaltMid)`
-  - `K.sphere25(cx, cy, r, col, hi)` — glossy cel-shaded sphere!
-  - `K.pendulum25(pivX, pivY, len, angle, r, col)` — cable + swinging sphere!
-  - `K.wheel25(cx, cy, rOuter, rInner, width, angle, facing, col, rimCol, flangeR)` — rotating cylinder/cone wheel!
-  - `K.arrow25(x1, y1, x2, y2, col, label, lw)`
-  - `K.tag(txt, x, y, tx, ty, sc, col)`
-  - `K.heatGlow(x, y, power, t)`, `K.sparks(x, y, t, count, radius, col)`, `K.speedLines(cx, cy, strength, t)`, `K.sunGlow(...)`, `K.spotlight(...)`
-  - `K.rr(x, y, w, h, r)`, `K.fillStroke(fill, lw, stroke)`
-- Colors `C`: `C.ochre`, `C.cobalt`, `C.cobaltMid`, `C.chalk`, `C.cream`, `C.terra`, `C.terraDark`, `C.ink`, `C.teal`, `C.tealLight`, `C.red`, `C.redLight`, `C.gold`, `C.wood`, `C.steel`, `C.steelDark`.
-- Word timing: `Wd('word', 0)` gives the exact start second of any word in `script`! Always guard monotonic shot cuts (e.g. `at: Math.max(prev + 1.5, Wd('word', 0) - 0.12)`). Never use hyphenated words in `Wd()` or `sfx`.
+Story & High-Retention Pacing Rules (TARGET 60%+ STAYED TO WATCH):
+1. Script length MUST be 165-185 words (~45-51s at 218 WPM — zero filler so viewers finish & loop!). ZERO CTAs.
+2. 5-beat flow:
+   - Beat 1 (0-3.5s, 9-12 punchy words): Start IN MEDIA RES with dramatic stakes or visual paradox — NEVER "Have you ever wondered...".
+   - Beat 2 (3.5-14s): Naive myth + skeptic tries the flat/obvious version.
+   - Beat 3 (14-27s): Escalation & vivid 3D failure (sparks, cracking, wobbling, heat glow).
+   - Beat 4 (27-38s): Re-hook & 3D mechanism twist showing exact physical geometry working.
+   - Beat 5 (38-48s): Crisp mechanism payoff ending cleanly.
+3. Provide 9 to 12 rapid-cut shots spanning `__START__` through Beat 5 (~3.5-4.8s per shot).
+   - Shot 0 MUST have `start_word: "__START__"` and a mute-readable `diagram` (`mode: "compare"` or `"alert"`, punchy 3-5 word title + `left_label`/`right_label`)!
+   - Every shot after Shot 0 MUST have a `start_word` verbatim from `script` (no hyphenated words in `start_word` or `sfx`).
+   - Use ONLY `scene` in `["workshop", "outdoor", "lab", "cabin"]`. Set `join_prev: true, dissolve: false` on consecutive shots in the same scene for smooth Remotion camera flights; set `dissolve: true` on scene changes.
+   - Camera: keep `cam_from`/`cam_to` near `[x, 1.5..1.9, 3.3..4.1]` and `tgt_from`/`tgt_to` near `[0, 1.25..1.4, -0.4]`, `fov` `48..50` so BOTH the 3D prop on the table (`y ~ 0.8..1.5`) AND the 2.75m x 1.4m diagram board (`y ~ 2.08`) stay uncropped.
+   - Actors: place characters beside or behind the table (`x` around `-0.72` or `+0.72`, `z` around `-0.85` to `-0.65`) — NEVER inside `x in [-0.5, 0.5] & z in [-0.45, 0.25]`.
+4. `custom_prop_ts` Rules (TypeScript strict mode — MUST pass `npx tsc --noEmit`!):
+   - Export `CustomPropRig` (`group: THREE.Group; update: (state: string, p: number, t: number, word: string) => void;`) and `buildCustomProp(parent: THREE.Object3D): CustomPropRig`.
+   - Build recognizable, multi-part Three.js meshes cleanly inside local bounds `x in [-0.72, 0.72]`, `y in [0.0, 0.82]`, `z in [-0.36, 0.36]` sitting squarely on the workbench!
+   - Switch cleanly on every `prop_state` used across your shots so the 3D prop demonstrates BOTH the naive failure and the working fix!
+   - Strict TypeScript (`noUnusedLocals`, `noUnusedParameters`): NEVER declare unused parameters/locals (omit unused trailing args in `update`, e.g. `update: (state, p, t) => {{ ... }}`).
 
-Story & High-Retention RicksClips Pacing Rules (WIN FRAME 0 — TARGET 60%+ STAYED TO WATCH!):
-1. Script: 165-185 words (~45-51s at 218 WPM — ZERO filler so viewers finish & loop!), strict 5-beat tension:
-   - Beat 1 (0-3.5s, 9-12 punchy opening words!): Start IN MEDIA RES with a bold challenge or visual shock ("Flatten that dimple and the whole bottle explodes...") — NEVER start with "Have you ever wondered...".
-   - Beat 2 (3.5-14s): Skeptic tries the "obvious" smooth/flat version ("Just make it flat!").
-   - Beat 3 (14-27s): Escalation & failure (`K.heatGlow`, `K.sparks`, stress cracks, `face: 'shock'`).
-   - Beat 4 (27-38s): Re-hook & physics twist (`K.lens` zooming right into invisible stress/airflow/force vectors!).
-   - Beat 5 (38-48s): Crisp mechanism payoff ending cleanly on the final punchline (NO CTAs).
-2. Provide 11 to 14 distinct rapid-cut visual shots in `shots_25d_js` (~2.6-4.2s per shot, ~15 cuts/min!). Start shot 1 at `at: 0` and lock every cut to a spoken keyword via `Math.max(prev + 1.4, Wd('word', 0) - 0.13)`.
-3. CRITICAL FRAME-0 HOOK RULE (FOR MUTE FEED SCROLLERS — NO FADE/POP-IN ON SHOT 1!):
-   - On Shot 1 (`s1`, `at: 0`), draw `K.board({{ mode: 'compare'|'alert', title: '<4-6 WORDS>', left, right, callout, pop: 1 }})`, center prop, `K.arrow25`, and `K.tag` ALL at **100% scale from `lt = 0`** (NEVER use `seg(lt, 0, 0.3)` or `pop < 1` on Shot 1 — `t = 0.00s` is what decides Stayed-to-Watch!), and animate motion immediately from `lt = 0`.
-4. EVERY single shot MUST set `bg: 'workshop'|'outdoor'|'lab'` (optionally `cam: [cx, cy]`) AND draw:
-   a) `K.board({{ mode, title, sub, callout, pop }})` (include `sub` OR `left`+`right` OR rich `drawGraphic` — NEVER omit `K.board` or leave it empty!)
-   b) BOTH or one `K.engineer(...)` beside the workbench (`x=185` / `x=895`, `y=1120`)
-   c) A large unmistakable 2.5D subject RIGHT AT SCREEN CENTER (`cx=540, cy=780..1040`, width `~300..460px`) built from `K.box25` / `K.sphere25` / `K.pendulum25` / `K.wheel25` / custom `ctx` shapes + animated force arrows/tags synced to `lt` and `t`!
-   d) At least 2 `K.lens(...)` magnifying zoom cutaways showing internal physics clearly!
-   e) Remember `K.tag(txt, x, y, targetX, targetY, sc, col)`: always pass valid canvas coords `targetX, targetY` (e.g. `540, 880`) AND `sc`!
-5. Captions render automatically at `y=1354` (70.5% height) — keep all characters, diagrams, and props above `y=1200`!
+JSON schema:
+{{
+  "slug": "kebab-case-slug",
+  "title": "Short Title",
+  "yt_title": "Why Everyday Object Feature #Engineering #Shorts",
+  "yt_description": "2-sentence explanation + #Engineering #Physics #Shorts",
+  "yt_tags": ["Shorts", "Engineering", "ScienceFacts", "Physics"],
+  "voice": "am_puck",
+  "speed": 1.18,
+  "music_mode": "marimba",
+  "music_bpm": 116,
+  "script": "165-185 word script...",
+  "cast": {{
+    "hero": {{"body": "#1d3557", "shirt": "#f4f1de", "apron": "#d65a31", "hat": "goggles", "hatColor": "#e9c46a", "hair": "#3a2618", "blush": true}},
+    "skeptic": {{"body": "#e9c46a", "shirt": "#f4f1de", "hat": "tophat", "hatColor": "#1d3557", "hair": "#5c3c24", "mustache": true, "waistcoat": true}}
+  }},
+  "shots": [
+    {{
+      "id": "hook-1",
+      "start_word": "__START__",
+      "scene": "workshop",
+      "cam_from": [0, 1.75, 3.9],
+      "cam_to": [0, 1.55, 3.2],
+      "tgt_from": [0, 1.35, -0.4],
+      "tgt_to": [0, 1.3, -0.3],
+      "fov": 49,
+      "prop_state": "hook_danger",
+      "diagram": {{
+        "mode": "compare",
+        "title": "WHY NOT FLAT?",
+        "left_label": "FLAT SHATTERS",
+        "left_bad": true,
+        "right_label": "DOME HOLDS",
+        "callout": "PRESSURE TRAP"
+      }},
+      "actors": [
+        {{"who": "hero", "x": -0.72, "z": -0.8, "face": "determined", "arms": "point", "turn": 0.4}},
+        {{"who": "skeptic", "x": 0.72, "z": -0.8, "face": "smug", "arms": "hips", "turn": -0.4}}
+      ]
+    }}
+  ],
+  "sfx": [["hammer_hit.wav", "wordFromScript"], ["whoosh.wav", "laterWordFromScript"], ["ding.wav", "finalPayoffWord"]],
+  "custom_prop_ts": "import * as THREE from 'three';\\nexport interface CustomPropRig {{ group: THREE.Group; update: (state: string, p: number, t: number, word: string) => void; }}\\nexport function buildCustomProp(parent: THREE.Object3D): CustomPropRig {{ ... }}"
+}}"""
+
+
+def build_25d_prompt(topic_line: str, signals_block: str, past: list[str], err_note: str) -> str:
+    return f"""You create 45-52s animated engineering/science story Shorts in a high-retention 5-beat narrative style for our **2.5D Canvas engine** (Sunlit Ochre `#e9c46a` & Cobalt `#1d3557`).
+{topic_line}
+{signals_block}
+Already used topics (DO NOT REPEAT): {json.dumps(past)}
+{err_note}
+
+Return ONLY ONE valid JSON object containing episode metadata (`script`, `sfx`, etc.) AND complete bespoke JavaScript module code (`shots_25d_js`) for `canvas25d/src/shots.js`.
+Script: 165-185 words (~45-51s at 218 WPM), 5 beats, 11-14 rapid shots (`at: 0` on Shot 1 with 100% Frame-0 `K.board`/`K.lens`/`K.tag` visibility).
 
 JSON schema:
 {{
@@ -225,31 +321,59 @@ JSON schema:
   "shots_25d_js": "import {{ ctx, C, clamp, lerp, seg, eo, eio, eob, Wd, bigText }} from './core.js';\\nimport * as K from './core.js';\\nexport function buildShots() {{ const S = []; S.push({{ id: 's1', at: 0, bg: 'workshop', draw(lt, d, t) {{ ... }} }}); return {{ shots: S }}; }}"
 }}"""
 
+
+def generate_episode(requested_topic: str = "", engine: str = "3d") -> Path:
+    api_key = os.environ.get("GEMINI_API_KEY", "").lstrip("\ufeff").strip()
+    if not api_key:
+        raise RuntimeError("Missing GEMINI_API_KEY")
+
+    topic_line, signals_block, past = build_topic_context(requested_topic)
+    prev_prop = CUSTOM_PROP_FILE.read_text(encoding="utf-8") if CUSTOM_PROP_FILE.exists() else ""
+    prev_shots = SHOTS_25D_FILE.read_text(encoding="utf-8") if SHOTS_25D_FILE.exists() else ""
+
+    err_note = ""
+    for attempt in range(3):
+        prompt = (
+            build_3d_prompt(topic_line, signals_block, past, err_note)
+            if engine == "3d"
+            else build_25d_prompt(topic_line, signals_block, past, err_note)
+        )
         model, text = call_gemini(prompt, api_key)
         try:
-            ep, shots_js = validate_episode(extract_json(text))
-            prev_shots = SHOTS_25D_FILE.read_text(encoding="utf-8") if SHOTS_25D_FILE.exists() else ""
-            SHOTS_25D_FILE.write_text(shots_js + "\n", encoding="utf-8")
-            ok, v_err = verify_25d_js()
-            if not ok:
-                if prev_shots:
-                    SHOTS_25D_FILE.write_text(prev_shots, encoding="utf-8")
-                raise ValueError(f"shots_25d_js verification failed:\n{v_err[:1000]}")
+            raw = extract_json(text)
+            if engine == "3d":
+                ep, prop_ts = validate_3d_episode(raw)
+                CUSTOM_PROP_FILE.write_text(prop_ts + "\n", encoding="utf-8")
+                ok, ts_err = verify_typescript()
+                if not ok:
+                    raise ValueError(f"TypeScript check failed on custom_prop_ts:\n{ts_err[:1200]}")
+            else:
+                ep, shots_js = validate_25d_episode(raw)
+                SHOTS_25D_FILE.write_text(shots_js + "\n", encoding="utf-8")
+                ok, v_err = verify_25d_js()
+                if not ok:
+                    raise ValueError(f"shots_25d_js verification failed:\n{v_err[:1000]}")
 
-            ep_dir = ROOT / "src" / "films" / "episode"
-            ep_dir.mkdir(parents=True, exist_ok=True)
-            out_path = ep_dir / "episode.json"
+            EP_DIR.mkdir(parents=True, exist_ok=True)
+            out_path = EP_DIR / "episode.json"
             out_path.write_text(json.dumps(ep, indent=2, ensure_ascii=False), encoding="utf-8")
-            (ep_dir / "script.txt").write_text(ep["script"], encoding="utf-8")
-            print(f"Generated 2.5D episode '{ep['title']}' ({len(ep['script'].split())} words) via {model}", flush=True)
+            (EP_DIR / "script.txt").write_text(ep["script"], encoding="utf-8")
+            print(f"Generated {engine.upper()} episode '{ep['title']}' ({len(ep['script'].split())} words) via {model}", flush=True)
             return out_path
         except Exception as exc:
             err_note = f"\nPrevious attempt failed validation: {exc}. Fix this carefully."
             print(f"Attempt {attempt + 1} rejected: {exc}", flush=True)
 
-    raise RuntimeError("Failed to generate valid 2.5D episode after 3 attempts")
+    if engine == "3d" and prev_prop:
+        CUSTOM_PROP_FILE.write_text(prev_prop, encoding="utf-8")
+    if engine == "25d" and prev_shots:
+        SHOTS_25D_FILE.write_text(prev_shots, encoding="utf-8")
+    raise RuntimeError(f"Failed to generate valid {engine} episode after 3 attempts")
 
 
 if __name__ == "__main__":
-    import sys
-    generate_episode(" ".join(sys.argv[1:]).strip())
+    ap = argparse.ArgumentParser()
+    ap.add_argument("topic", nargs="*", help="Optional requested topic")
+    ap.add_argument("--engine", choices=["3d", "25d"], default=os.environ.get("RENDER_ENGINE", "3d"))
+    args = ap.parse_args()
+    generate_episode(" ".join(args.topic).strip(), engine=args.engine)

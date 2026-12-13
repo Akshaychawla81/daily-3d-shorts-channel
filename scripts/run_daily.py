@@ -1,7 +1,10 @@
-"""Daily orchestrator for Akkii Clips (2.5D Canvas default, live @RicksClips3000 + trending topics).
-Always generates a brand-new episode inspired by live @RicksClips3000 hits & trending YouTube Shorts,
-synthesizes Kokoro + Whisper + audio mix, renders via fast 2.5D Canvas (or 3D if --engine 3d),
-masters to -14.1 LUFS, and uploads to YouTube.
+"""Daily orchestrator for Akkii Clips (3D Remotion default + live @RicksClips3000 & channel-winner topics).
+
+Supports:
+  --stage full         Single-machine end-to-end run (prep -> render -> mix -> upload)
+  --stage prep         Generate 3D customProp.ts + episode.json, Kokoro voice, Whisper timing, music & SFX
+  --stage render-chunk Render one chunk of frames via Remotion (--engine 3d)
+  --stage finalize     Concatenate rendered chunks, master to -14.1 LUFS, upload to YouTube & IG Reels
 """
 import argparse
 import json
@@ -13,6 +16,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+EP_DIR = ROOT / "src" / "films" / "episode"
+PUB_EP_DIR = ROOT / "public" / "episode"
 HISTORY_FILE = ROOT / "history.json"
 PREP_META_FILE = ROOT / "work" / "prep_meta.json"
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -23,22 +28,30 @@ def run(cmd: list[str], cwd: Path = ROOT, env: dict | None = None):
     subprocess.run(cmd, cwd=str(cwd), env=env, check=True)
 
 
-def find_python(kind: str) -> str:
-    if kind == "kokoro":
-        p = Path.home() / ".faceless-shorts" / "venv" / "Scripts" / "python.exe"
-        if p.exists():
-            return str(p)
-    if kind == "whisper":
-        p = Path.home() / ".gemini" / "config" / "skills" / "reverse-video" / ".venv" / "Scripts" / "python.exe"
-        if p.exists():
-            return str(p)
+def find_python(env_name: str) -> str:
+    env_var = os.environ.get(f"{env_name.upper()}_PYTHON", "").strip()
+    if env_var and Path(env_var).exists():
+        return env_var
+    if env_name == "kokoro":
+        candidates = [
+            Path.home() / ".faceless-shorts" / "venv" / "Scripts" / "python.exe",
+            Path.home() / ".faceless-shorts" / "venv" / "bin" / "python",
+        ]
+    else:
+        candidates = [
+            Path.home() / ".gemini" / "config" / "skills" / "reverse-video" / ".venv" / "Scripts" / "python.exe",
+            Path.home() / ".gemini" / "config" / "skills" / "reverse-video" / ".venv" / "bin" / "python",
+        ]
+    for c in candidates:
+        if c.exists():
+            return str(c)
     return sys.executable
 
 
-def prepare_episode(topic: str, kpy: str, wpy: str) -> dict:
+def prepare_episode(topic: str, kpy: str, wpy: str, engine: str = "3d") -> dict:
     from generate_episode import generate_episode
 
-    ep_path = generate_episode(topic)
+    ep_path = generate_episode(topic, engine=engine)
     ep = json.loads(ep_path.read_text(encoding="utf-8"))
     slug = ep["slug"]
 
@@ -46,7 +59,7 @@ def prepare_episode(topic: str, kpy: str, wpy: str) -> dict:
     run([wpy, "-I", str(ROOT / "scripts" / "words.py"), "--film", "episode"])
     run([wpy, "-I", str(ROOT / "scripts" / "synth_audio.py"), "--film", "episode"])
 
-    words = json.loads((ROOT / "src" / "films" / "episode" / "words.json").read_text(encoding="utf-8"))
+    words = json.loads((EP_DIR / "words.json").read_text(encoding="utf-8"))
     word_set = {w["w"] for w in words}
     valid_events = []
     for ev in ep.get("sfx", []):
@@ -66,16 +79,48 @@ def prepare_episode(topic: str, kpy: str, wpy: str) -> dict:
         "ceiling_db": -1.0,
         "events": valid_events,
     }
-    (ROOT / "src" / "films" / "episode" / "sound.json").write_text(json.dumps(sound_json, indent=2), encoding="utf-8")
+    (EP_DIR / "sound.json").write_text(json.dumps(sound_json, indent=2), encoding="utf-8")
 
     duration = float(words[-1]["e"]) + 0.45 if words else 10.0
     total_frames = max(1, round(duration * 30))
 
-    meta = {"slug": slug, "total_frames": total_frames, "ep": ep}
+    meta = {"slug": slug, "total_frames": total_frames, "engine": engine, "ep": ep}
     PREP_META_FILE.parent.mkdir(parents=True, exist_ok=True)
     PREP_META_FILE.write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
-    print(f"Prepared episode '{slug}': {total_frames} frames ({duration:.2f}s)", flush=True)
+    print(f"Prepared {engine.upper()} episode '{slug}': {total_frames} frames ({duration:.2f}s)", flush=True)
     return meta
+
+
+def render_chunk(args, chunk_index: int, num_chunks: int):
+    meta = json.loads(PREP_META_FILE.read_text(encoding="utf-8"))
+    total_frames = int(meta["total_frames"])
+    from_f = (total_frames * chunk_index) // num_chunks
+    to_f = (total_frames * (chunk_index + 1)) // num_chunks - 1
+    if from_f > to_f:
+        print(f"Chunk {chunk_index}/{num_chunks} empty, skipping.", flush=True)
+        return
+    name = f"chunk_{chunk_index:02d}"
+    run([
+        "node", "scripts/render.mjs",
+        "--id", "Episode",
+        "--name", name,
+        "--quality", str(args.quality),
+        "--concurrency", str(args.concurrency),
+        "--scale", str(args.scale),
+        "--image-format", str(args.image_format),
+        "--from", str(from_f),
+        "--to", str(to_f),
+    ])
+
+
+def concat_chunks(num_chunks: int, out_dir: Path, raw_mp4: Path):
+    by_name = {p.name: p for p in out_dir.rglob("chunk_*.mp4")}
+    chunks = [by_name[f"chunk_{i:02d}.mp4"] for i in range(num_chunks) if f"chunk_{i:02d}.mp4" in by_name]
+    if not chunks:
+        raise FileNotFoundError(f"No rendered chunk_*.mp4 files found in {out_dir}")
+    concat_file = out_dir / "concat.txt"
+    concat_file.write_text("".join(f"file '{c.resolve().as_posix()}'\n" for c in chunks), encoding="utf-8")
+    run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(concat_file), "-c", "copy", str(raw_mp4)])
 
 
 def finalize_episode(meta: dict, raw_mp4: Path, kpy: str, wpy: str, privacy: str, category: str, dry_run: bool, upload_ig: bool = True):
@@ -130,12 +175,15 @@ def finalize_episode(meta: dict, raw_mp4: Path, kpy: str, wpy: str, privacy: str
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--engine", choices=["25d", "3d"], default=os.environ.get("RENDER_ENGINE", "25d"))
+    ap.add_argument("--stage", choices=["full", "prep", "render-chunk", "finalize"], default="full")
+    ap.add_argument("--chunk-index", type=int, default=0)
+    ap.add_argument("--num-chunks", type=int, default=10)
+    ap.add_argument("--engine", choices=["3d", "25d"], default=os.environ.get("RENDER_ENGINE", "3d"))
     ap.add_argument("--topic", default=os.environ.get("SHORT_TOPIC", ""))
     ap.add_argument("--dry-run", action="store_true", default=os.environ.get("DRY_RUN", "").lower() == "true", help="Build and render without uploading to YouTube")
     ap.add_argument("--no-ig", action="store_true", default=os.environ.get("UPLOAD_TO_IG", "true").lower() == "false", help="Skip Instagram Reels cross-post")
     ap.add_argument("--skip-prep", action="store_true", help="Render existing generated episode without re-calling Gemini")
-    ap.add_argument("--quality", default=os.environ.get("RENDER_QUALITY", "1"))
+    ap.add_argument("--quality", default=os.environ.get("RENDER_QUALITY", "0"))
     ap.add_argument("--concurrency", default=os.environ.get("RENDER_CONCURRENCY", "2"))
     ap.add_argument("--scale", default=os.environ.get("RENDER_SCALE", "1"))
     ap.add_argument("--image-format", default=os.environ.get("REMOTION_IMAGE_FORMAT", "jpeg"))
@@ -146,9 +194,21 @@ def main():
     kpy = find_python("kokoro")
     wpy = find_python("whisper")
 
+    if args.stage == "render-chunk":
+        render_chunk(args, args.chunk_index, args.num_chunks)
+        return
+
+    if args.stage == "finalize":
+        meta = json.loads(PREP_META_FILE.read_text(encoding="utf-8"))
+        out_dir = ROOT / "out" / "episode"
+        raw_mp4 = out_dir / "latest.mp4"
+        concat_chunks(args.num_chunks, out_dir, raw_mp4)
+        finalize_episode(meta, raw_mp4, kpy, wpy, privacy, category, args.dry_run, upload_ig=not args.no_ig)
+        return
+
     if not args.skip_prep:
         for attempt in range(2):
-            meta = prepare_episode(args.topic.strip(), kpy, wpy)
+            meta = prepare_episode(args.topic.strip(), kpy, wpy, engine=args.engine)
             if args.engine != "25d":
                 break
             try:
@@ -162,6 +222,9 @@ def main():
         meta = json.loads(PREP_META_FILE.read_text(encoding="utf-8"))
         if args.engine == "25d":
             run(["node", "canvas25d/tools/capture.mjs", "check"])
+
+    if args.stage == "prep":
+        return
 
     raw_mp4 = ROOT / "out" / "episode" / "latest.mp4"
     if args.engine == "25d":
