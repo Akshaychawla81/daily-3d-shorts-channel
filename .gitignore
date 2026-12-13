@@ -14,3 +14,4 @@ public/episode/sfx/*.wav
 flow/*/clips/*.mp4
 flow/*/clips/*.mov
 flow/*/clips/*.webm
+public/flow_tmp/

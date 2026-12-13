@@ -24,7 +24,9 @@ try {
   const gl = opt('--gl', process.env.REMOTION_GL || (process.platform === 'linux' ? 'swangle' : 'angle'));
   const scale = Number(opt('--scale', process.env.RENDER_SCALE || 1));
   const imageFormat = opt('--image-format', process.env.REMOTION_IMAGE_FORMAT || 'jpeg');
-  const inputProps = { film: id, quality: Number(opt('--quality', 1)), scale, captions: !args.includes('--nocaps'), audio: false };
+  const propsFile = opt('--props', null);
+  const extraProps = propsFile ? JSON.parse(fs.readFileSync(path.resolve(propsFile), 'utf8')) : {};
+  const inputProps = { film: id, quality: Number(opt('--quality', 1)), scale, captions: !args.includes('--nocaps'), audio: false, ...extraProps };
   const dir = path.resolve('out', opt('--film', id.toLowerCase()));
   fs.mkdirSync(dir, { recursive: true });
   const output = path.join(dir, `${opt('--name', 'draft')}.mp4`);

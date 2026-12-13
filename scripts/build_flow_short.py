@@ -130,12 +130,11 @@ def prepare_audio(pack: dict, kpy: str, wpy: str) -> tuple[list[dict], float]:
     return words, total_dur
 
 
-def assemble_video(clips: list[Path], pack: dict, total_dur: float, words: list[dict], work_dir: Path) -> Path:
+def normalize_clips(clips: list[Path], pack: dict, total_dur: float, work_dir: Path) -> tuple[list[Path], list[float]]:
     scenes = pack.get("scenes") or []
     raw_weights = [float(scenes[i].get("duration_s", 7.0)) if i < len(scenes) else 7.0 for i in range(len(clips))]
     weight_sum = sum(raw_weights) or 1.0
     slots = [total_dur * (w / weight_sum) for w in raw_weights]
-    # Guarantee exact sum cleanly on final slot
     if len(slots) > 1:
         slots[-1] = max(0.5, total_dur - sum(slots[:-1]))
 
@@ -157,7 +156,10 @@ def assemble_video(clips: list[Path], pack: dict, total_dur: float, words: list[
         cmd += ["-an", "-c:v", "libx264", "-preset", "fast", "-crf", "16", str(dst)]
         run(cmd)
         norm_clips.append(dst)
+    return norm_clips, slots
 
+
+def assemble_video(norm_clips: list[Path], total_dur: float, words: list[dict], work_dir: Path) -> Path:
     concat_txt = work_dir / "concat.txt"
     concat_txt.write_text("\n".join(f"file '{p.resolve().as_posix()}'" for p in norm_clips) + "\n", encoding="utf-8")
     stitched = work_dir / "stitched.mp4"
@@ -177,10 +179,70 @@ def assemble_video(clips: list[Path], pack: dict, total_dur: float, words: list[
     return captioned
 
 
+def assemble_remotion(norm_clips: list[Path], slots: list[float], pack: dict, total_dur: float, words: list[dict], work_dir: Path, frame_to: int | None = None) -> Path:
+    pub_tmp = ROOT / "public" / "flow_tmp"
+    if pub_tmp.exists():
+        shutil.rmtree(pub_tmp)
+    pub_tmp.mkdir(parents=True, exist_ok=True)
+    try:
+        scenes = pack.get("scenes") or []
+        total_frames = max(30, round(total_dur * 30))
+        clip_defs = []
+        cursor = 0
+        for idx, (clip, slot) in enumerate(zip(norm_clips, slots)):
+            dst = pub_tmp / clip.name
+            shutil.copy2(clip, dst)
+            dur_frames = (total_frames - cursor) if idx == len(norm_clips) - 1 else max(15, round(slot * 30))
+            label = scenes[idx].get("label", "") if idx < len(scenes) else ""
+            # Keep only beat hook/callout text cleanly without numbering prefix
+            label = re.sub(r"^(Hook|Setup|Escalation|Failure|Twist|Payoff)\s*:\s*", "", label, flags=re.I)
+            clip_defs.append({
+                "src": f"flow_tmp/{clip.name}",
+                "fromFrame": cursor,
+                "durationInFrames": max(1, dur_frames),
+                "playbackRate": 1,
+                "label": label if idx == 0 else "",
+            })
+            cursor += dur_frames
+
+        bursts = [
+            {"a": round(total_dur * 0.42, 2), "b": round(total_dur * 0.42 + 0.55, 2), "cx": 0.5, "cy": 0.46},
+            {"a": round(total_dur * 0.68, 2), "b": round(total_dur * 0.68 + 0.55, 2), "cx": 0.5, "cy": 0.46},
+        ]
+        props = {
+            "title": pack.get("title", "Akkii Clips"),
+            "durationInFrames": total_frames,
+            "clips": clip_defs,
+            "words": words,
+            "bursts": bursts,
+            "captions": True,
+        }
+        props_path = work_dir / "remotion_props.json"
+        props_path.write_text(json.dumps(props, indent=2), encoding="utf-8")
+
+        cmd = [
+            "node", str(ROOT / "scripts" / "render.mjs"),
+            "--id", "FlowOverlay",
+            "--film", "episode",
+            "--name", "flow_remotion",
+            "--quality", "0",
+            "--props", str(props_path),
+        ]
+        if frame_to is not None:
+            cmd += ["--from", "0", "--to", str(frame_to)]
+        run(cmd, cwd=ROOT)
+        return ROOT / "out" / "episode" / "flow_remotion.mp4"
+    finally:
+        if pub_tmp.exists():
+            shutil.rmtree(pub_tmp, ignore_errors=True)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("flow_dir", help="Path to flow/<slug> containing pack.json and clips/")
     ap.add_argument("--clips-dir", default="", help="Optional custom directory with *.mp4 clips")
+    ap.add_argument("--remotion", action="store_true", help="Composite clips inside Remotion (whip-pans, SpeedLines & CapSans captions)")
+    ap.add_argument("--from-to", type=int, default=None, help="Optional max frame for quick Remotion draft render")
     ap.add_argument("--upload", action="store_true", help="Upload finished Short to YouTube & IG Reels")
     ap.add_argument("--privacy", choices=["public", "unlisted", "private"], default=os.environ.get("YT_PRIVACY", "public"))
     ap.add_argument("--category", default=os.environ.get("YT_CATEGORY", "27"))
@@ -210,7 +272,11 @@ def main():
         shutil.rmtree(work_dir)
     work_dir.mkdir(parents=True, exist_ok=True)
 
-    captioned = assemble_video(clips, pack, total_dur, words, work_dir)
+    norm_clips, slots = normalize_clips(clips, pack, total_dur, work_dir)
+    if args.remotion:
+        captioned = assemble_remotion(norm_clips, slots, pack, total_dur, words, work_dir, frame_to=args.from_to)
+    else:
+        captioned = assemble_video(norm_clips, total_dur, words, work_dir)
     out_mp4 = ROOT / "out" / "episode" / f"{slug}.mp4"
     out_mp4.parent.mkdir(parents=True, exist_ok=True)
     run([wpy, "-I", str(ROOT / "scripts" / "mix.py"), "--film", "episode", str(captioned), str(out_mp4)])
