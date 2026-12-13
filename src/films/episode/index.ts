@@ -13,9 +13,9 @@ export const episode: FilmDef = {
   words: words_,
   voice: 'episode/voice.wav',
   captions: {
-    words: 1,
-    minHold: 0.35,
-    y: 0.705,
+    words: 2,
+    minHold: 0.32,
+    y: 0.70,
     lead: 0.13,
     font: 'Inter',
     weight: 900,

@@ -87,26 +87,33 @@ def extract_json(raw: str) -> dict:
 def normalize_common(ep: dict) -> tuple[dict, set[str]]:
     script = (ep.get("script") or "").strip()
     words = script.split()
-    if not (150 <= len(words) <= 215):
-        raise ValueError(f"Script word count {len(words)} outside 150-215 range for 45-52s Short")
+    if not (180 <= len(words) <= 255):
+        raise ValueError(f"Script word count {len(words)} outside 180-255 range for 54-65s viral story Short")
     upper = script.upper()
     for banned in ("SUBSCRIBE", "FOLLOW FOR MORE", "LIKE AND", "LINK IN BIO", "RICKS CLIPS", "POPZAP"):
         if banned in upper:
             raise ValueError(f"Banned CTA/brand phrase in script: {banned}")
+    opener_lower = " ".join(words[:6]).lower()
+    if opener_lower.startswith(("have you ever", "imagine ", "you probably", "did you know")):
+        raise ValueError("Opening must be a third-person physical act at 0.00s, never a Q&A or second-person opener")
+    if "you see," not in script.lower() and "you see " not in script.lower():
+        raise ValueError("Script must include the 'You see,' mechanism reveal pivot")
 
     script_norm = {re.sub(r"[^\w'-]", "", w).lower() for w in words}
     clean_sfx = []
-    for ev in ep.get("sfx", [])[:5]:
+    for ev in ep.get("sfx", [])[:7]:
         if isinstance(ev, list) and len(ev) >= 2 and ev[0] in VALID_SFX and "-" not in str(ev[1]):
             wclean = re.sub(r"[^\w']", "", str(ev[1])).lower()
             if wclean in script_norm:
                 clean_sfx.append([ev[0], ev[1], 0.04, -3, None, 0.08])
     ep["sfx"] = clean_sfx
     ep["voice"] = ep.get("voice") if ep.get("voice") in {"am_puck", "am_michael", "bm_george", "bm_fable"} else "am_puck"
-    ep["speed"] = float(ep.get("speed") or 1.18)
+    ep["speed"] = float(ep.get("speed") or 1.21)
     ep["music_mode"] = ep.get("music_mode") if ep.get("music_mode") in {"marimba", "synth"} else "marimba"
-    ep["music_bpm"] = int(ep.get("music_bpm") or 116)
-    yt_title = (ep.get("yt_title") or ep.get("title") or "Engineering Secret").strip()
+    ep["music_bpm"] = int(ep.get("music_bpm") or 124)
+    yt_title = (ep.get("yt_title") or ep.get("title") or "Why They Stopped the Test").strip()
+    # Strip question marks and non-ASCII emojis per viral title formula (clean 4-7 words + #Shorts)
+    yt_title = re.sub(r"[^\x20-\x7E]+", "", yt_title).replace("?", "").strip()
     if "#shorts" not in yt_title.lower():
         suffix = " #Shorts"
         yt_title = yt_title[: 100 - len(suffix)].rstrip() + suffix
@@ -129,8 +136,11 @@ def validate_3d_episode(ep: dict) -> tuple[dict, str]:
         v.setdefault("skin", "#f6dec2")
 
     shots = ep.get("shots") or []
-    if len(shots) < 8:
-        raise ValueError(f"Need at least 8 rapid-cut shots for 3D Remotion, got {len(shots)}")
+    if len(shots) < 16:
+        raise ValueError(f"Need at least 16 rapid-cut shots (~2.2-3.3s each) for viral pacing, got {len(shots)}")
+    distinct_scenes = {s.get("scene") for s in shots if s.get("scene") in VALID_SCENES}
+    if len(distinct_scenes) < 3:
+        raise ValueError(f"Need at least 3 distinct scene worlds for lighting contrast, got {len(distinct_scenes)}")
     for i, s in enumerate(shots):
         if s.get("scene") not in VALID_SCENES:
             s["scene"] = "workshop"
@@ -209,88 +219,85 @@ def build_topic_context(requested_topic: str) -> tuple[str, str, list[str]]:
         except Exception as exc:
             print(f"Warning: trending topic gather skipped ({exc})", flush=True)
 
-    topic_line = f"Use this exact engineering/science paradox topic: {requested_topic}" if requested_topic else (
-        "Pick ONE viral everyday-object engineering/geometry curiosity topic inspired by the live trending titles below AND strictly matching the proven formula of Akkii Clips' top performers ('Why Golf Balls Need Dents' & 'Why Tape Measures Are Curved').\n"
-        "TOPIC SELECTION RULES:\n"
-        "- MUST be an instantly recognizable everyday object with a counter-intuitive visible shape or detail viewers can picture in 1 second (examples of the archetype — DO NOT repeat past topics: escalator side brushes, round manhole covers, Pringles saddle curve, corrugated shipping containers, soda can domed bottoms, bridge expansion gaps, wine bottle punt dimples, tire tread channels, tiny holes in padlock bottoms, airplane winglet tips).\n"
-        "- NEVER pick abstract warnings or vague hardware jargon.\n"
-        "- `yt_title` MUST be punchy and concise (<= 65 chars + `#Engineering #Shorts` or `#Shorts`) in the pattern: 'Why [Everyday Object] [Are/Have/Need] [Surprising Physical Feature] #Shorts'.\n"
-        "- Make it 100% original (never copy another creator's script verbatim) and NOT in the Already used topics list."
+    topic_line = f"Use this exact engineering/science true-story topic: {requested_topic}" if requested_topic else (
+        "Pick ONE viral TRUE historical incident, engineering rescue, or real-world invention crisis (inspired by @RicksClips3000 & Celyxi hits like 'Why He Stopped the Manhole Rescue') where an odd physical decision or counter-intuitive design saves lives or solves an impossible failure.\n"
+        "TOPIC & TITLE RULES (299M-VIEW STATISTICAL FORMULA):\n"
+        "- MUST be grounded in a real physical mechanism or historical event where an observer thinks someone is making a reckless mistake before the hidden physics proves them right (e.g., ships pouring oil on stormy water, divers drilling holes in sunken hulls, pilots painting runways upside down, engineers cutting slots in railway rails, crew flooding a coal mine on purpose, builders wedging lead sheets under skybridges).\n"
+        "- NEVER pick dry textbook Q&A explainers ('Have you ever wondered why...', 'Science behind...').\n"
+        "- `yt_title`: EXACTLY 4-7 words in clean Title Case + `#Shorts` at the end (ZERO emojis, ZERO question marks `?`). Use pattern: 'The [Object] That [Past Verb] [Outcome]' or 'Why [Person/Crew] [Past Verb] [Odd Object]' (e.g. 'Why He Poured Oil Into the Storm #Shorts').\n"
+        "- Make it 100% original and NOT in the Already used topics list."
     )
     return topic_line, signals_block, past
 
 
 def build_3d_prompt(topic_line: str, signals_block: str, past: list[str], err_note: str) -> str:
-    return f"""You create high-retention 45-52s animated 3D engineering/science story Shorts rendered in **Three.js + Remotion** (`Sunlit Ochre #e9c46a & Cobalt #1d3557`, stylized chibi engineers, `@RicksClips3000` pacing).
+    return f"""You create high-retention 55-63s animated 3D true-story engineering Shorts rendered in **Three.js + Remotion** (warm storybook 3D worlds, rapid camera flights every 2-3s, `@RicksClips3000` / `Celyxi` viral pacing).
 {topic_line}
 {signals_block}
 Already used topics (DO NOT REPEAT): {json.dumps(past)}
 {err_note}
 
-Return ONLY ONE valid JSON object (no markdown outside JSON fences) containing BOTH the episode storyboard (`shots`, `cast`, `script`) AND custom TypeScript Three.js code (`custom_prop_ts`) that builds and animates the ACTUAL physical 3D object!
+Return ONLY ONE valid JSON object (no markdown outside JSON fences) containing BOTH the episode storyboard (`shots`, `cast`, `script`) AND custom TypeScript Three.js code (`custom_prop_ts`) that builds and animates the ACTUAL physical 3D scene mechanism!
 
-Story & High-Retention Pacing Rules (TARGET 60%+ STAYED TO WATCH):
-1. Script length MUST be 165-185 words (~45-51s at 218 WPM — zero filler so viewers finish & loop!). ZERO CTAs.
-2. 5-beat flow:
-   - Beat 1 (0-3.5s, 9-12 punchy words): Start IN MEDIA RES with dramatic stakes or visual paradox — NEVER "Have you ever wondered...".
-   - Beat 2 (3.5-14s): Naive myth + skeptic tries the flat/obvious version.
-   - Beat 3 (14-27s): Escalation & vivid 3D failure (sparks, cracking, wobbling, heat glow).
-   - Beat 4 (27-38s): Re-hook & 3D mechanism twist showing exact physical geometry working.
-   - Beat 5 (38-48s): Crisp mechanism payoff ending cleanly.
-3. Provide 9 to 12 rapid-cut shots spanning `__START__` through Beat 5 (~3.5-4.8s per shot).
-   - Shot 0 MUST have `start_word: "__START__"` and a mute-readable `diagram` (`mode: "compare"` or `"alert"`, punchy 3-5 word title + `left_label`/`right_label`)!
-   - Every shot after Shot 0 MUST have a `start_word` verbatim from `script` (no hyphenated words in `start_word` or `sfx`).
-   - Use ONLY `scene` in `["workshop", "outdoor", "lab", "cabin"]`. Set `join_prev: true, dissolve: false` on consecutive shots in the same scene for smooth Remotion camera flights; set `dissolve: true` on scene changes.
-   - Camera: keep `cam_from`/`cam_to` near `[x, 1.5..1.9, 3.3..4.1]` and `tgt_from`/`tgt_to` near `[0, 1.25..1.4, -0.4]`, `fov` `48..50` so BOTH the 3D prop on the table (`y ~ 0.8..1.5`) AND the 2.75m x 1.4m diagram board (`y ~ 2.08`) stay uncropped.
-   - Actors: place characters beside or behind the table (`x` around `-0.72` or `+0.72`, `z` around `-0.85` to `-0.65`) — NEVER inside `x in [-0.5, 0.5] & z in [-0.45, 0.25]`.
-4. `custom_prop_ts` Rules (TypeScript strict mode — MUST pass `npx tsc --noEmit`!):
+Viral Retention & Story Architecture (TARGET 60%+ STAYED TO WATCH):
+1. Script MUST be **195-230 words** (~55-62s at speed `1.21` / ~3.7 words/sec — sweet spot). Crisp 9-14 word sentences. ZERO CTAs (`subscribe`, `follow`, etc.). End sharply on the final ironic or payoff image.
+2. **Mandatory 0.00s Third-Person Opening Act (Beat 1, first 10-14 words):**
+   - Drop straight into a specific person performing a bizarre or urgent physical act in the very first words (`"A chief engineer smashed the glass pressure gauge with a wrench..."` or `"Two workers dropped inside a steel shaft while the foreman..."`).
+   - NEVER open with a question (`"Have you ever..."`), `"Imagine..."`, or second-person `"You..."`.
+3. **Mandatory `"You see,"` Reveal Pivot (Beat 4, ~55-65% into the script):**
+   - Right after bystanders/skeptics mock the hero or the naive fix fails dramatically, pivot with the exact phrase **`"You see,"`** followed by the counter-intuitive physical principle.
+4. **Rapid Visual Choreography — 16 to 22 Shots Across 3+ Scene Worlds (~2.2-3.4s per shot):**
+   - Provide **16 to 22 shots** (`>= 16` required). Every shot after Shot 0 MUST have a `start_word` verbatim from `script` (no hyphenated words in `start_word` or `sfx`).
+   - **Frame-0 Storytelling Hook (`shots[0]`, `start_word: "__START__"`):** Start IN MEDIA RES with a dynamic medium/close camera (`cam_from` ~ `[0.35, 1.55, 2.55]`, `cam_to` ~ `[0, 1.45, 2.15]`, `tgt_from`/`tgt_to` focused on hero + 3D mechanism around `[0, 1.15..1.3, -0.25]`) in `outdoor`, `workshop`, or `cabin` — NEVER start on a static lecture table!
+   - Use **at least 3 distinct scenes** across the arc (`outdoor` daylight action -> `workshop`/`cabin` argument/failure -> `lab` glowing physics breakdown -> `outdoor`/`workshop` payoff) to create a rich light-contrast arc!
+   - Set `join_prev: true, dissolve: false` on consecutive shots inside the same scene for snappy whip-pans, push-ins, and high-angle reveals; set `dissolve: true` on scene changes.
+   - Use `diagram` punchily: short alert/story callout banners (`mode: "alert"`, crisp 2-4 words) during story beats, and `mode: "compare"` or `"diagram"` (`cam_from`/`cam_to` stepped back to `z ~ 3.4..3.8` so the board at `y ~ 2.08` is clear) when `"You see,"` reveals the physics!
+   - Actors: keep characters beside or behind the stage centerpiece (`x` around `-0.72` or `+0.72`, `z` around `-0.85` to `-0.65`) — NEVER inside `x in [-0.5, 0.5] & z in [-0.45, 0.25]`.
+5. `custom_prop_ts` Rules (TypeScript strict mode — MUST pass `npx tsc --noEmit`!):
    - Export `CustomPropRig` (`group: THREE.Group; update: (state: string, p: number, t: number, word: string) => void;`) and `buildCustomProp(parent: THREE.Object3D): CustomPropRig`.
-   - Build recognizable, multi-part Three.js meshes cleanly inside local bounds `x in [-0.72, 0.72]`, `y in [0.0, 0.82]`, `z in [-0.36, 0.36]` sitting squarely on the workbench!
-   - Switch cleanly on every `prop_state` used across your shots so the 3D prop demonstrates BOTH the naive failure and the working fix!
-   - Strict TypeScript (`noUnusedLocals`, `noUnusedParameters`): NEVER declare unused parameters/locals (omit unused trailing args in `update`, e.g. `update: (state, p, t) => {{ ... }}`).
+   - Build recognizable, multi-part Three.js meshes inside local bounds `x in [-0.72, 0.72]`, `y in [0.0, 0.82]`, `z in [-0.36, 0.36]` sitting squarely on the stage/workbench!
+   - Animate visibly per `prop_state` across story beats (e.g., `hook_act`, `panic_fail`, `reveal_mechanism`, `payoff_win`).
+   - Strict TypeScript (`noUnusedLocals`, `noUnusedParameters`): omit unused trailing args in `update`, e.g. `update: (state, p, t) => {{ ... }}`.
 
 JSON schema:
 {{
   "slug": "kebab-case-slug",
   "title": "Short Title",
-  "yt_title": "Why Everyday Object Feature #Engineering #Shorts",
-  "yt_description": "2-sentence explanation + #Engineering #Physics #Shorts",
-  "yt_tags": ["Shorts", "Engineering", "ScienceFacts", "Physics"],
+  "yt_title": "Why He Used Odd Object #Shorts",
+  "yt_description": "2-sentence story summary + #Engineering #History #Shorts",
+  "yt_tags": ["Shorts", "Engineering", "TrueStory", "ScienceFacts"],
   "voice": "am_puck",
-  "speed": 1.18,
+  "speed": 1.21,
   "music_mode": "marimba",
-  "music_bpm": 116,
-  "script": "165-185 word script...",
+  "music_bpm": 124,
+  "script": "195-230 word third-person true-story script with You see, pivot...",
   "cast": {{
     "hero": {{"body": "#1d3557", "shirt": "#f4f1de", "apron": "#d65a31", "hat": "goggles", "hatColor": "#e9c46a", "hair": "#3a2618", "blush": true}},
     "skeptic": {{"body": "#e9c46a", "shirt": "#f4f1de", "hat": "tophat", "hatColor": "#1d3557", "hair": "#5c3c24", "mustache": true, "waistcoat": true}}
   }},
   "shots": [
     {{
-      "id": "hook-1",
+      "id": "hook-act",
       "start_word": "__START__",
-      "scene": "workshop",
-      "cam_from": [0, 1.75, 3.9],
-      "cam_to": [0, 1.55, 3.2],
-      "tgt_from": [0, 1.35, -0.4],
-      "tgt_to": [0, 1.3, -0.3],
-      "fov": 49,
-      "prop_state": "hook_danger",
+      "scene": "outdoor",
+      "cam_from": [0.35, 1.55, 2.55],
+      "cam_to": [0.0, 1.42, 2.15],
+      "tgt_from": [0.0, 1.18, -0.25],
+      "tgt_to": [0.0, 1.12, -0.25],
+      "fov": 50,
+      "prop_state": "hook_act",
       "diagram": {{
-        "mode": "compare",
-        "title": "WHY NOT FLAT?",
-        "left_label": "FLAT SHATTERS",
-        "left_bad": true,
-        "right_label": "DOME HOLDS",
-        "callout": "PRESSURE TRAP"
+        "mode": "alert",
+        "title": "8 MINUTES LEFT",
+        "callout": "DO NOT JUMP"
       }},
       "actors": [
-        {{"who": "hero", "x": -0.72, "z": -0.8, "face": "determined", "arms": "point", "turn": 0.4}},
-        {{"who": "skeptic", "x": 0.72, "z": -0.8, "face": "smug", "arms": "hips", "turn": -0.4}}
+        {{"who": "hero", "x": -0.7, "z": -0.78, "face": "determined", "arms": "point", "turn": 0.4}},
+        {{"who": "skeptic", "x": 0.72, "z": -0.82, "face": "shocked", "arms": "up", "turn": -0.35}}
       ]
     }}
   ],
-  "sfx": [["hammer_hit.wav", "wordFromScript"], ["whoosh.wav", "laterWordFromScript"], ["ding.wav", "finalPayoffWord"]],
+  "sfx": [["boom.wav", "firstDramaticWord"], ["whoosh.wav", "pivotWord"], ["hammer_hit.wav", "impactWord"], ["pop.wav", "see"], ["ding.wav", "finalPayoffWord"]],
   "custom_prop_ts": "import * as THREE from 'three';\\nexport interface CustomPropRig {{ group: THREE.Group; update: (state: string, p: number, t: number, word: string) => void; }}\\nexport function buildCustomProp(parent: THREE.Object3D): CustomPropRig {{ ... }}"
 }}"""
 

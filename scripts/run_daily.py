@@ -74,7 +74,7 @@ def prepare_episode(topic: str, kpy: str, wpy: str, engine: str = "3d") -> dict:
         "end": "last+0.45",
         "music": "music.mp3",
         "music_start": 0,
-        "bed_under": 21,
+        "bed_under": 18.5,
         "lufs": -14.1,
         "ceiling_db": -1.0,
         "events": valid_events,
