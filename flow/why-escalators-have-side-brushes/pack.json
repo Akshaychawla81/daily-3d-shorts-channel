@@ -1,0 +1,90 @@
+{
+  "slug": "why-escalators-have-side-brushes",
+  "title": "Why Escalators Have Side Brushes",
+  "yt_title": "Why Escalators Have Side Brushes 🪜 #Engineering #Shorts",
+  "yt_description": "Think those stiff bristles along an escalator are for polishing your sneakers? Step close without them and steel teeth pull laces straight inside. #Engineering #Physics #Shorts",
+  "yt_tags": [
+    "Shorts",
+    "Engineering",
+    "Physics",
+    "Safety",
+    "HowItWorks"
+  ],
+  "voice": "am_puck",
+  "speed": 1.18,
+  "music_mode": "marimba",
+  "music_bpm": 116,
+  "script": "Use those escalator brushes to shine your shoes and you trigger the exact trap they stop. Millions assume mall owners mounted soft bristles just to sweep dust off sneakers for free. So builders once ran bare smooth metal skirts beside moving staircase steps. Watch what happens when one untied shoelace drifts toward that hairline edge. Because steps move while outer metal panels stay frozen, any narrow gap works like spinning scissors! Rubber soles or loose fabric catch tight and drag straight down into crushing steel gears below. A fraction of an inch was enough to ruin shoes and snap escalators in seconds. So safety engineers borrowed a sneaky trick straight from human psychology. Instead of adding bulky steel guards, they bolted stiff nylon bristles right above the gap. Wait until your sneaker barely grazes those prickly bristles. Your reflex pulls your foot safely toward the center before steel can touch it. Those brushes never clean your shoes—they protect you.",
+  "sfx": [
+    [
+      "whoosh.wav",
+      "trap",
+      0.04,
+      -3,
+      null,
+      0.08
+    ],
+    [
+      "hammer_hit.wav",
+      "scissors",
+      0.04,
+      -3,
+      null,
+      0.08
+    ],
+    [
+      "pop.wav",
+      "psychology",
+      0.04,
+      -3,
+      null,
+      0.08
+    ],
+    [
+      "ding.wav",
+      "protect",
+      0.04,
+      -3,
+      null,
+      0.08
+    ]
+  ],
+  "scenes": [
+    {
+      "idx": 1,
+      "label": "Hook: Sneaker touching escalator brushes",
+      "duration_s": 5.5,
+      "prompt": "Vertical 9:16 3D stylized Pixar-meets-blueprint animation, bright modern sunlit shopping atrium, tight low-angle close-up of a crisp sneaker pressing right against stiff black nylon escalator skirt brushes while steel stairs glide upward, subtle handheld motion, no text"
+    },
+    {
+      "idx": 2,
+      "label": "Setup: Bare gap danger demo",
+      "duration_s": 6.5,
+      "prompt": "Vertical 9:16 3D stylized animation, clean bright escalator staircase with no side brushes showing a thin dark metallic gap between moving ribbed metal steps and the stationary steel side wall, crisp cobalt and warm ochre lighting, slow push-in, no text"
+    },
+    {
+      "idx": 3,
+      "label": "Escalation: Shoelace drifting toward seam",
+      "duration_s": 7.5,
+      "prompt": "Vertical 9:16 3D stylized animation, dramatic close-up of a vibrant red shoelace sliding dangerously close to the moving metal gap on a bare escalator edge, glowing amber danger pulse around the seam, tense tracking camera, no text"
+    },
+    {
+      "idx": 4,
+      "label": "Failure: Cutaway mechanical steel gears",
+      "duration_s": 7.5,
+      "prompt": "Vertical 9:16 3D stylized X-ray cutaway animation showing heavy interlocking steel drive gears and chains rotating swiftly directly underneath the moving escalator steps with sparks flashing inside, fast dynamic camera move, no text"
+    },
+    {
+      "idx": 5,
+      "label": "Twist: Stiff nylon bristle deflector installed",
+      "duration_s": 8.0,
+      "prompt": "Vertical 9:16 3D stylized animation, bright engineering workshop reveal of a thick row of stiff angled nylon safety brushes snapping cleanly along the escalator steel rail right over the gap, glossy cobalt and gold highlights, smooth camera arc, no text"
+    },
+    {
+      "idx": 6,
+      "label": "Payoff: Foot naturally nudged to safety center",
+      "duration_s": 8.0,
+      "prompt": "Vertical 9:16 3D stylized animation, bright airy mall escalator view from front-above showing sneakers brushing lightly against the side bristles and gliding smoothly back to the safe center yellow-lined zone of the step, warm upbeat daylight, no text"
+    }
+  ]
+}

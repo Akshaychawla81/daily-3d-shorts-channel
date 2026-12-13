@@ -1,0 +1,90 @@
+{
+  "slug": "why-manhole-covers-are-round",
+  "title": "Why Manhole Covers Are Round",
+  "yt_title": "Why Manhole Covers Are Round 🕳️ #Engineering #Shorts",
+  "yt_description": "Make a manhole cover square instead of round and one slip drops 100 pounds of iron straight into the tunnel. Here is the simple geometry saving cities every day. #Engineering #Physics #Shorts",
+  "yt_tags": [
+    "Shorts",
+    "Engineering",
+    "Physics",
+    "ScienceFacts",
+    "HowItWorks"
+  ],
+  "voice": "am_puck",
+  "speed": 1.18,
+  "music_mode": "marimba",
+  "music_bpm": 116,
+  "script": "Drop a square manhole cover sideways and it plunges straight onto workers below. For decades, builders assumed four straight corners were cheaper and easier to stack on street grids. So crews poured heavy square frames across early avenues. Wait until a pry bar slipped on Tuesday morning. Tilt a square plate diagonally and its narrow side fits clean through its wider diagonal gap! One wobble drops a hundred pounds of solid cast iron ten feet down onto concrete pipes. Even worse, sharp corners concentrated truck tire impacts until edges chipped and cracked apart. So engineers locked in one unbreakable rule of pure geometry. Measure a circle across any angle you pick, and the width stays identical every single millimeter. Because no orientation shrinks below the opening, a round lid physically cannot fall down its own hole. Plus crews simply roll heavy iron lids across pavement like giant coins instead of lifting. A single curve solved gravity, cracks, and geometry forever.",
+  "sfx": [
+    [
+      "boom.wav",
+      "plunges",
+      0.04,
+      -3,
+      null,
+      0.08
+    ],
+    [
+      "hammer_hit.wav",
+      "slipped",
+      0.04,
+      -3,
+      null,
+      0.08
+    ],
+    [
+      "whoosh.wav",
+      "geometry",
+      0.04,
+      -3,
+      null,
+      0.08
+    ],
+    [
+      "ding.wav",
+      "circle",
+      0.04,
+      -3,
+      null,
+      0.08
+    ]
+  ],
+  "scenes": [
+    {
+      "idx": 1,
+      "label": "Hook: Square cover danger drop",
+      "duration_s": 5.5,
+      "prompt": "Vertical 9:16 3D stylized Pixar-meets-blueprint animation, bright sunlit morning city street, dramatic close-up of a heavy square cast-iron manhole cover tilting diagonally over an open street shaft about to slip inward, high-contrast rim light, kinetic handheld camera push-in, crisp dark outlines, vibrant warm ochre and cobalt palette, no text"
+    },
+    {
+      "idx": 2,
+      "label": "Setup: Square stacking myth",
+      "duration_s": 6.5,
+      "prompt": "Vertical 9:16 3D stylized animation, sunny engineering workshop, neat stacks of square iron street covers gleaming under warm sunlight, two stylized workers measuring corners with brass calipers, smooth orbiting camera move, crisp colors, no text"
+    },
+    {
+      "idx": 3,
+      "label": "Escalation: Diagonal pry bar slip",
+      "duration_s": 7.5,
+      "prompt": "Vertical 9:16 3D stylized animation, sunlit street construction zone, a steel crowbar prying up a square manhole cover, slow-motion tilt showing the square edge rotating diagonally narrower than the square frame opening, tense handheld camera jitter, no text"
+    },
+    {
+      "idx": 4,
+      "label": "Failure: Heavy iron crash & chipped corners",
+      "duration_s": 8.0,
+      "prompt": "Vertical 9:16 3D stylized animation, dramatic vertical angle looking down an underground concrete utility tunnel as a heavy square iron lid clatters down, bright dust puffs and cracked glowing red corner fracture on pavement above, snappy whip-pan cut, no text"
+    },
+    {
+      "idx": 5,
+      "label": "Twist: Pure circle geometry reveal",
+      "duration_s": 8.0,
+      "prompt": "Vertical 9:16 3D stylized animation, bright airy science studio, glowing golden round manhole cover levitating above a matching circular iron rim, rotating 360 degrees with luminous teal laser calipers confirming constant width at every angle, smooth push-in zoom, no text"
+    },
+    {
+      "idx": 6,
+      "label": "Payoff: Effortless rolling & snap lock",
+      "duration_s": 7.5,
+      "prompt": "Vertical 9:16 3D stylized animation, golden hour sunlit city avenue, cheerful worker effortlessly rolling a round iron manhole cover upright like a giant coin across smooth asphalt before dropping it cleanly onto its rim with a satisfying lock, warm sunlit glow, no text"
+    }
+  ]
+}

@@ -11,3 +11,6 @@ channel2_token.json
 public/episode/voice.wav
 public/episode/music.mp3
 public/episode/sfx/*.wav
+flow/*/clips/*.mp4
+flow/*/clips/*.mov
+flow/*/clips/*.webm
