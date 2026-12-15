@@ -129,11 +129,11 @@ jobs:
   render-chunks:
     needs: prepare
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     strategy:
       fail-fast: true
       matrix:
-        chunk: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+        chunk: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -164,14 +164,14 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 || sudo apt-get install -y -qq libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1
 
-      - name: Render 3D Remotion chunk ${{ matrix.chunk }}/10
+      - name: Render 3D Remotion chunk ${{ matrix.chunk }}/12
         env:
           REMOTION_GL: 'swangle'
           RENDER_QUALITY: '0'
           RENDER_CONCURRENCY: '2'
           RENDER_SCALE: '1'
           REMOTION_IMAGE_FORMAT: 'jpeg'
-        run: python3 scripts/run_daily.py --stage render-chunk --chunk-index ${{ matrix.chunk }} --num-chunks 10
+        run: python3 scripts/run_daily.py --stage render-chunk --chunk-index ${{ matrix.chunk }} --num-chunks 12
 
       - name: Upload rendered chunk
         uses: actions/upload-artifact@v4
@@ -234,7 +234,7 @@ jobs:
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           UPLOAD_TO_IG: ${{ inputs.upload_reels == false && 'false' || 'true' }}
-        run: python scripts/run_daily.py --stage finalize --num-chunks 10
+        run: python scripts/run_daily.py --stage finalize --num-chunks 12
 
       - name: Upload rendered Short artifact
         if: always()

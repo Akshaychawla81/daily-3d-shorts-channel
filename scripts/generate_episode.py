@@ -148,7 +148,7 @@ def validate_3d_episode(ep: dict) -> tuple[dict, str]:
         if not s.get("diagram"):
             s["diagram"] = {
                 "mode": "diagram",
-                "title": s.get("sign_title") or ep.get("title", "HOW IT WORKS"),
+                "title": (s.get("sign_title") or ep.get("title", "HOW IT WORKS"))[:24],
                 "subtitle": s.get("sign_sub") or "",
             }
         if i == 0:
@@ -157,13 +157,29 @@ def validate_3d_episode(ep: dict) -> tuple[dict, str]:
             sw = re.sub(r"[^\w'-]", "", str(s.get("start_word", ""))).lower()
             if sw not in script_norm:
                 raise ValueError(f"Shot {i} start_word '{s.get('start_word')}' not found in script")
-        for a in s.get("actors", []):
+        raw_actors = s.get("actors")
+        actors = [a for a in raw_actors if isinstance(a, dict)] if isinstance(raw_actors, list) else []
+        s["actors"] = actors
+        cf = s.get("cam_from") if isinstance(s.get("cam_from"), list) and len(s["cam_from"]) >= 3 else [0, 1.5, 3.2]
+        ct = s.get("cam_to") if isinstance(s.get("cam_to"), list) and len(s["cam_to"]) >= 3 else [0, 1.5, 3.2]
+        tf = s.get("tgt_from") if isinstance(s.get("tgt_from"), list) and len(s["tgt_from"]) >= 3 else [0, 1.1, -0.25]
+        tt = s.get("tgt_to") if isinstance(s.get("tgt_to"), list) and len(s["tgt_to"]) >= 3 else [0, 1.1, -0.25]
+        cam_dist_min = min(
+            ((float(cf[0]) - float(tf[0])) ** 2 + (float(cf[2]) - float(tf[2])) ** 2) ** 0.5,
+            ((float(ct[0]) - float(tt[0])) ** 2 + (float(ct[2]) - float(tt[2])) ** 2) ** 0.5,
+        )
+        for a in actors:
             if a.get("who") not in cast:
                 a["who"] = next(iter(cast))
             if a.get("face") not in VALID_FACES:
                 a["face"] = "determined"
             if a.get("arms") not in VALID_ARMS:
                 a["arms"] = "point"
+            if cam_dist_min < 3.1 and "x" in a:
+                try:
+                    a["x"] = round(max(-0.48, min(0.48, float(a["x"]))), 2)
+                except (TypeError, ValueError):
+                    pass
     return ep, prop_ts
 
 
@@ -219,12 +235,12 @@ def build_topic_context(requested_topic: str) -> tuple[str, str, list[str]]:
         except Exception as exc:
             print(f"Warning: trending topic gather skipped ({exc})", flush=True)
 
-    topic_line = f"Use this exact engineering/science true-story topic: {requested_topic}" if requested_topic else (
-        "Pick ONE viral TRUE historical incident, engineering rescue, or real-world invention crisis (inspired by @RicksClips3000 & Celyxi hits like 'Why He Stopped the Manhole Rescue') where an odd physical decision or counter-intuitive design saves lives or solves an impossible failure.\n"
-        "TOPIC & TITLE RULES (299M-VIEW STATISTICAL FORMULA):\n"
-        "- MUST be grounded in a real physical mechanism or historical event where an observer thinks someone is making a reckless mistake before the hidden physics proves them right (e.g., ships pouring oil on stormy water, divers drilling holes in sunken hulls, pilots painting runways upside down, engineers cutting slots in railway rails, crew flooding a coal mine on purpose, builders wedging lead sheets under skybridges).\n"
-        "- NEVER pick dry textbook Q&A explainers ('Have you ever wondered why...', 'Science behind...').\n"
-        "- `yt_title`: EXACTLY 4-7 words in clean Title Case + `#Shorts` at the end (ZERO emojis, ZERO question marks `?`). Use pattern: 'The [Object] That [Past Verb] [Outcome]' or 'Why [Person/Crew] [Past Verb] [Odd Object]' (e.g. 'Why He Poured Oil Into the Storm #Shorts').\n"
+    topic_line = f"Use this exact engineering/design true-story topic: {requested_topic}" if requested_topic else (
+        "Pick ONE viral TRUE origin story or engineering riddle behind a FAMOUS EVERYDAY OBJECT, SPORTS DESIGN, OR ICONIC SHAPE (matching @RicksClips3000 & Akkii Clips' proven winners like Golf Ball Dimples, Wine Bottle Punts, Tape Measure Curves, and Shipping Container Corrugation) where an inventor or engineer made an odd shape change that looked wrong at first before physics proved it genius.\n"
+        "TOPIC & TITLE RULES (AKKII CLIPS NICHE + VIRAL STORY FORMULA):\n"
+        "- MUST spotlight an unmistakable everyday object, sports gear, or familiar shape everyone recognizes (e.g., why roller coaster loops are teardrops not circles, why baseballs have 108 raised stitches, why Pringles chips are saddle-curved, why padlocks have a tiny bottom hole, why escalator steps have side brushes, why rounded airplane windows replaced square ones, why tennis balls have fuzz, why manhole covers are round, why highway guardrails twist at the ends).\n"
+        "- Frame it as an active THIRD-PERSON true story or prototype test — NEVER dry textbook Q&A ('Have you ever wondered...', 'Science behind...') and NEVER vague obscure industrial stories.\n"
+        "- `yt_title`: EXACTLY 4-7 words in clean Title Case naming the FAMILIAR OBJECT or DESIGN + `#Shorts` at the end (ZERO emojis, ZERO question marks `?`), e.g. 'Why Roller Coaster Loops Are Teardrops #Shorts' or 'Why Baseballs Need 108 Stitches #Shorts'.\n"
         "- Make it 100% original and NOT in the Already used topics list."
     )
     return topic_line, signals_block, past
@@ -251,8 +267,8 @@ Viral Retention & Story Architecture (TARGET 60%+ STAYED TO WATCH):
    - **Frame-0 Storytelling Hook (`shots[0]`, `start_word: "__START__"`):** Start IN MEDIA RES with a dynamic medium/close camera (`cam_from` ~ `[0.35, 1.55, 2.55]`, `cam_to` ~ `[0, 1.45, 2.15]`, `tgt_from`/`tgt_to` focused on hero + 3D mechanism around `[0, 1.15..1.3, -0.25]`) in `outdoor`, `workshop`, or `cabin` — NEVER start on a static lecture table!
    - Use **at least 3 distinct scenes** across the arc (`outdoor` daylight action -> `workshop`/`cabin` argument/failure -> `lab` glowing physics breakdown -> `outdoor`/`workshop` payoff) to create a rich light-contrast arc!
    - Set `join_prev: true, dissolve: false` on consecutive shots inside the same scene for snappy whip-pans, push-ins, and high-angle reveals; set `dissolve: true` on scene changes.
-   - Use `diagram` punchily: short alert/story callout banners (`mode: "alert"`, crisp 2-4 words) during story beats, and `mode: "compare"` or `"diagram"` (`cam_from`/`cam_to` stepped back to `z ~ 3.4..3.8` so the board at `y ~ 2.08` is clear) when `"You see,"` reveals the physics!
-   - Actors: keep characters beside or behind the stage centerpiece (`x` around `-0.72` or `+0.72`, `z` around `-0.85` to `-0.65`) — NEVER inside `x in [-0.5, 0.5] & z in [-0.45, 0.25]`.
+   - Use `diagram` punchily: short alert/story banners (`mode: "alert"`, `title` <= 20 characters, `callout` <= 26 characters) during story beats, and `mode: "compare"` or `"diagram"` (`cam_from`/`cam_to` stepped back to `z ~ 3.4..3.8` so the board at `y ~ 2.08` is clear) when `"You see,"` reveals the physics!
+   - Actors: ALWAYS include `"actors": [...]` as a JSON array (never `null`, use `[]` for pure close-ups), keeping characters beside or behind the stage centerpiece (`z` in `[-0.85, -0.65]`, `|x| <= 0.48` on close-ups `z < 3.0`, or `±0.72` on wider shots `z >= 3.2`) — NEVER inside `x in [-0.5, 0.5] & z in [-0.45, 0.25]`.
 5. `custom_prop_ts` Rules (TypeScript strict mode — MUST pass `npx tsc --noEmit`!):
    - Export `CustomPropRig` (`group: THREE.Group; update: (state: string, p: number, t: number, word: string) => void;`) and `buildCustomProp(parent: THREE.Object3D): CustomPropRig`.
    - Build recognizable, multi-part Three.js meshes inside local bounds `x in [-0.72, 0.72]`, `y in [0.0, 0.82]`, `z in [-0.36, 0.36]` sitting squarely on the stage/workbench!

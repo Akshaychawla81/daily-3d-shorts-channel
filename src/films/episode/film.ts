@@ -139,7 +139,7 @@ function buildShots(): Shot[] {
           subtitle: es.sign_sub ?? '',
         };
         f.world.update(es.scene, es.prop_state ?? es.prop ?? 'default', diag, p, t, currentWord(t));
-        for (const ap of es.actors) {
+        for (const ap of es.actors ?? []) {
           f.put(
             ap.who,
             orig.clone().add(V(ap.x, 0, ap.z)),

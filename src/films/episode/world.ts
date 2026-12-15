@@ -81,8 +81,14 @@ function drawBoard(cv: HTMLCanvasElement, bg: string, fg: string, d: DiagramSpec
   } else {
     c.fillStyle = fg;
   }
-  c.font = '900 70px Inter, sans-serif';
-  wrapText(c, (d.title || 'PHYSICS').toUpperCase(), W / 2, mode === 'alert' ? 88 : 92, W - 90, 74, 1);
+  const titleText = (d.title || 'PHYSICS').toUpperCase();
+  let titleSize = 70;
+  c.font = `900 ${titleSize}px Inter, sans-serif`;
+  while (titleSize > 38 && c.measureText(titleText).width > W - 104) {
+    titleSize -= 4;
+    c.font = `900 ${titleSize}px Inter, sans-serif`;
+  }
+  wrapText(c, titleText, W / 2, mode === 'alert' ? 88 : 92, W - 90, Math.round(titleSize * 1.08), 1);
 
   if (mode === 'compare' && (d.left_label || d.right_label)) {
     const boxY = 175;
@@ -125,8 +131,14 @@ function drawBoard(cv: HTMLCanvasElement, bg: string, fg: string, d: DiagramSpec
     c.fillStyle = '#e9c46a';
     c.fillRect(80, H - 96, W - 160, 62);
     c.fillStyle = '#141016';
-    c.font = '900 36px Inter, sans-serif';
-    c.fillText(d.callout.toUpperCase().slice(0, 38), W / 2, H - 64);
+    const calloutText = d.callout.toUpperCase();
+    let calloutSize = 36;
+    c.font = `900 ${calloutSize}px Inter, sans-serif`;
+    while (calloutSize > 22 && c.measureText(calloutText).width > W - 192) {
+      calloutSize -= 2;
+      c.font = `900 ${calloutSize}px Inter, sans-serif`;
+    }
+    c.fillText(calloutText, W / 2, H - 64, W - 184);
   }
 }
 
