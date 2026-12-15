@@ -235,6 +235,7 @@ export function buildWorld(scene: THREE.Scene): World {
 
   // Topic-specific dynamic 3D hero mechanism placed directly on the active scene's stage/workbench
   const propRig = buildCustomProp(root);
+  if (propRig.group.parent !== root) root.add(propRig.group);
 
   const update = (sc: SceneId, propState: string, diagram: DiagramSpec, p: number, t: number, word: string) => {
     const sg = signs[sc];

@@ -141,16 +141,25 @@ def validate_3d_episode(ep: dict) -> tuple[dict, str]:
     distinct_scenes = {s.get("scene") for s in shots if s.get("scene") in VALID_SCENES}
     if len(distinct_scenes) < 3:
         raise ValueError(f"Need at least 3 distinct scene worlds for lighting contrast, got {len(distinct_scenes)}")
+    last_diagram = {
+        "mode": "diagram",
+        "title": ep.get("title", "HOW IT WORKS"),
+        "subtitle": "PHYSICS IN ACTION",
+    }
     for i, s in enumerate(shots):
         if s.get("scene") not in VALID_SCENES:
             s["scene"] = "workshop"
         s["prop_state"] = str(s.get("prop_state") or "default").strip()
         if not s.get("diagram"):
-            s["diagram"] = {
-                "mode": "diagram",
-                "title": (s.get("sign_title") or ep.get("title", "HOW IT WORKS"))[:24],
-                "subtitle": s.get("sign_sub") or "",
-            }
+            if s.get("sign_title") or s.get("sign_sub"):
+                s["diagram"] = {
+                    "mode": "diagram",
+                    "title": s.get("sign_title") or ep.get("title", "HOW IT WORKS"),
+                    "subtitle": s.get("sign_sub") or "",
+                }
+            else:
+                s["diagram"] = dict(last_diagram)
+        last_diagram = s["diagram"]
         if i == 0:
             s["start_word"] = "__START__"
         else:
@@ -168,6 +177,7 @@ def validate_3d_episode(ep: dict) -> tuple[dict, str]:
             ((float(cf[0]) - float(tf[0])) ** 2 + (float(cf[2]) - float(tf[2])) ** 2) ** 0.5,
             ((float(ct[0]) - float(tt[0])) ** 2 + (float(ct[2]) - float(tt[2])) ** 2) ** 0.5,
         )
+        max_actor_x = min(0.72, max(0.25, (cam_dist_min - 0.8) * 0.25))
         for a in actors:
             if a.get("who") not in cast:
                 a["who"] = next(iter(cast))
@@ -175,9 +185,9 @@ def validate_3d_episode(ep: dict) -> tuple[dict, str]:
                 a["face"] = "determined"
             if a.get("arms") not in VALID_ARMS:
                 a["arms"] = "point"
-            if cam_dist_min < 3.1 and "x" in a:
+            if "x" in a:
                 try:
-                    a["x"] = round(max(-0.48, min(0.48, float(a["x"]))), 2)
+                    a["x"] = round(max(-max_actor_x, min(max_actor_x, float(a["x"]))), 2)
                 except (TypeError, ValueError):
                     pass
     return ep, prop_ts
@@ -270,8 +280,8 @@ Viral Retention & Story Architecture (TARGET 60%+ STAYED TO WATCH):
    - Use `diagram` punchily: short alert/story banners (`mode: "alert"`, `title` <= 20 characters, `callout` <= 26 characters) during story beats, and `mode: "compare"` or `"diagram"` (`cam_from`/`cam_to` stepped back to `z ~ 3.4..3.8` so the board at `y ~ 2.08` is clear) when `"You see,"` reveals the physics!
    - Actors: ALWAYS include `"actors": [...]` as a JSON array (never `null`, use `[]` for pure close-ups), keeping characters beside or behind the stage centerpiece (`z` in `[-0.85, -0.65]`, `|x| <= 0.48` on close-ups `z < 3.0`, or `±0.72` on wider shots `z >= 3.2`) — NEVER inside `x in [-0.5, 0.5] & z in [-0.45, 0.25]`.
 5. `custom_prop_ts` Rules (TypeScript strict mode — MUST pass `npx tsc --noEmit`!):
-   - Export `CustomPropRig` (`group: THREE.Group; update: (state: string, p: number, t: number, word: string) => void;`) and `buildCustomProp(parent: THREE.Object3D): CustomPropRig`.
-   - Build recognizable, multi-part Three.js meshes inside local bounds `x in [-0.72, 0.72]`, `y in [0.0, 0.82]`, `z in [-0.36, 0.36]` sitting squarely on the stage/workbench!
+   - Export `CustomPropRig` (`group: THREE.Group; update: (state: string, p: number, t: number, word: string) => void;`) and `buildCustomProp(parent: THREE.Object3D): CustomPropRig` (MUST call `parent.add(group)`).
+   - Build recognizable, multi-part Three.js meshes inside local bounds `x in [-0.72, 0.72]`, `y in [0.05, 0.78]`, `z in [-0.36, 0.36]` — note `y = 0` IS ALREADY the tabletop/stage surface (`world.ts` raises `group.position.y` onto the workbench/plinth automatically), so keep prop centers around `y = 0.32..0.52`!
    - Animate visibly per `prop_state` across story beats (e.g., `hook_act`, `panic_fail`, `reveal_mechanism`, `payoff_win`).
    - Strict TypeScript (`noUnusedLocals`, `noUnusedParameters`): omit unused trailing args in `update`, e.g. `update: (state, p, t) => {{ ... }}`.
 
