@@ -37,10 +37,39 @@ VALID_HATS = {"flatcap", "tophat", "cap", "beanie", "goggles", "hood", "pilot", 
 VALID_SFX = {"hammer_hit.wav", "whoosh.wav", "pop.wav", "ding.wav", "boom.wav"}
 
 
+TOPIC_DOMAINS = [
+    ("Maritime, Ships & Ocean Engineering", "ships, submarines, hulls, propellers, anchors, lighthouses, harbor locks"),
+    ("Railways, Bridges & Tunnels", "train wheels, railway tracks, suspension cables, tunnels, steam valves"),
+    ("Everyday Locks, Fasteners & Mechanisms", "padlocks, zippers, aerosol cans, mechanical latches, safety hinges, gears"),
+    ("Aviation, Rotorcraft & Aerospace", "swept wings, winglets, ejection seats, black boxes, gyroscopes, runways"),
+    ("Roads, Traffic & Civil Safety", "rumble strips, highway guardrails, manhole geometry, fire hydrants, floodgates"),
+    ("Tools, Presses & Heavy Machinery", "ratchet wrenches, crane counterweights, saw kerfs, hydraulic dampers"),
+    ("Acoustics, Optics & Precision Instruments", "Fresnel lenses, parabolic dishes, tuning forks, acoustic baffles, barometers"),
+    ("Rescue, Fire & Survival Hardware", "fire hose nozzles, rescue pulleys, pressure relief valves, escape chutes"),
+]
+VOICE_ROTATION = ["am_puck", "bm_george", "am_michael", "bm_fable"]
+BANNED_REPEAT_SUBJECTS = {
+    "golf", "tennis", "baseball", "softball", "basketball", "soccer", "football",
+    "pringles", "roller coaster", "coaster", "wine", "soda", "jerrycan",
+    "tape measure", "airplane window", "shipping container", "gas pump",
+}
+STOPWORDS = {
+    "the", "and", "why", "how", "what", "are", "is", "was", "have", "has", "need",
+    "needs", "for", "with", "into", "from", "that", "this", "they", "he", "she",
+    "shorts", "secret", "genius", "invisible", "deadly", "shape", "shaped", "tiny",
+    "curve", "curved", "dents", "hole", "fuzz", "stitches", "dangerous",
+}
+
+
+def _subject_tokens(text: str) -> set[str]:
+    words = re.findall(r"[a-z0-9]+", (text or "").lower())
+    return {w for w in words if len(w) > 2 and w not in STOPWORDS}
+
+
 def call_gemini(prompt: str, api_key: str) -> tuple[str, str]:
     payload = {
         "contents": [{"parts": [{"text": prompt}]}],
-        "generationConfig": {"temperature": 0.75, "maxOutputTokens": 12288},
+        "generationConfig": {"temperature": 0.9, "maxOutputTokens": 12288},
     }
     last_err = None
     backoff = [4, 12, 24]
@@ -84,7 +113,7 @@ def extract_json(raw: str) -> dict:
     return json.loads(raw)
 
 
-def normalize_common(ep: dict) -> tuple[dict, set[str]]:
+def normalize_common(ep: dict, past_titles: list[str] | None = None, check_novelty: bool = True) -> tuple[dict, set[str]]:
     script = (ep.get("script") or "").strip()
     words = script.split()
     if not (180 <= len(words) <= 255):
@@ -98,6 +127,18 @@ def normalize_common(ep: dict) -> tuple[dict, set[str]]:
         raise ValueError("Opening must be a third-person physical act at 0.00s, never a Q&A or second-person opener")
     if "you see," not in script.lower() and "you see " not in script.lower():
         raise ValueError("Script must include the 'You see,' mechanism reveal pivot")
+
+    title_combo = f"{ep.get('title', '')} {ep.get('yt_title', '')}".lower()
+    if check_novelty:
+        for kw in BANNED_REPEAT_SUBJECTS:
+            if kw in title_combo:
+                raise ValueError(f"Repeated overused subject '{kw}' — choose a completely fresh object/domain")
+        cur_tokens = _subject_tokens(title_combo)
+        for prev in (past_titles or []):
+            prev_tokens = _subject_tokens(prev)
+            overlap = cur_tokens & prev_tokens
+            if len(overlap) >= 2 or (len(overlap) == 1 and len(cur_tokens) <= 2):
+                raise ValueError(f"Topic too similar to past video '{prev}' (shared: {sorted(overlap)})")
 
     script_norm = {re.sub(r"[^\w'-]", "", w).lower() for w in words}
     clean_sfx = []
@@ -121,11 +162,16 @@ def normalize_common(ep: dict) -> tuple[dict, set[str]]:
     return ep, script_norm
 
 
-def validate_3d_episode(ep: dict) -> tuple[dict, str]:
+def validate_3d_episode(ep: dict, past_titles: list[str] | None = None, check_novelty: bool = True, slot_idx: int = 0) -> tuple[dict, str]:
     prop_ts = (ep.pop("custom_prop_ts", "") or "").strip()
     if "buildCustomProp" not in prop_ts or "THREE" not in prop_ts:
         raise ValueError("Missing valid custom_prop_ts exporting buildCustomProp(parent: THREE.Object3D)")
-    ep, script_norm = normalize_common(ep)
+    ep, script_norm = normalize_common(ep, past_titles=past_titles, check_novelty=check_novelty)
+    # Prevent every episode defaulting to am_puck + marimba when Gemini copies schema defaults
+    if ep.get("voice") == "am_puck" and slot_idx % len(VOICE_ROTATION) != 0:
+        ep["voice"] = VOICE_ROTATION[slot_idx % len(VOICE_ROTATION)]
+    if ep.get("music_mode") == "marimba" and slot_idx % 2 == 1:
+        ep["music_mode"] = "synth"
 
     cast = ep.get("cast") or {}
     if not cast:
@@ -193,11 +239,11 @@ def validate_3d_episode(ep: dict) -> tuple[dict, str]:
     return ep, prop_ts
 
 
-def validate_25d_episode(ep: dict) -> tuple[dict, str]:
+def validate_25d_episode(ep: dict, past_titles: list[str] | None = None, check_novelty: bool = True) -> tuple[dict, str]:
     shots_js = (ep.pop("shots_25d_js", "") or "").strip()
     if "buildShots" not in shots_js or "export function buildShots" not in shots_js:
         raise ValueError("Missing shots_25d_js exporting buildShots()")
-    ep, _ = normalize_common(ep)
+    ep, _ = normalize_common(ep, past_titles=past_titles, check_novelty=check_novelty)
     return ep, shots_js
 
 
@@ -218,9 +264,10 @@ def verify_25d_js() -> tuple[bool, str]:
     return True, ""
 
 
-def build_topic_context(requested_topic: str) -> tuple[str, str, list[str]]:
+def build_topic_context(requested_topic: str) -> tuple[str, str, list[str], int]:
     history = json.loads(HISTORY_FILE.read_text(encoding="utf-8")) if HISTORY_FILE.exists() else {"topics": [], "uploads": []}
     past = list({*history.get("topics", []), *[u.get("title", "") for u in history.get("uploads", []) if u.get("title")]})
+    slot_idx = len(history.get("uploads", []))
 
     signals_block = ""
     if not requested_topic:
@@ -229,31 +276,28 @@ def build_topic_context(requested_topic: str) -> tuple[str, str, list[str]]:
             sig = gather_topic_signals()
             ricks = "\n".join(f"- [{r['views']:,} views] {r['title']}" for r in sig.get("ricks_clips", [])[:10])
             trends = "\n".join(f"- [{r['views']:,} views] {r['title']} ({r['channel']})" for r in sig.get("trending", [])[:12])
-            channel_vids = sig.get("channel_winners", [])
-            top_winners = [v for v in channel_vids if v["views"] >= 400][:4] or channel_vids[:2]
-            lower_vids = [v for v in channel_vids if v not in top_winners][-3:]
-            winners_txt = "\n".join(f"- [WINNER {r['views']:,} views] {r['title']}" for r in top_winners)
-            losers_txt = "\n".join(f"- [LOWER {r['views']:,} views] {r['title']}" for r in lower_vids)
-            if ricks or trends or winners_txt:
+            if ricks or trends:
                 signals_block = (
-                    "\nLIVE YOUTUBE TRENDING & CHANNEL PERFORMANCE SIGNALS:\n"
-                    + (f"Akkii Clips TOP PERFORMING WINNERS (MATCH THIS EXACT ICONIC SHAPE/EVERYDAY-OBJECT FORMULA):\n{winners_txt}\n" if winners_txt else "")
-                    + (f"Akkii Clips lower-performing topics (avoid vague/multi-part industrial setups like these):\n{losers_txt}\n" if losers_txt else "")
-                    + (f"@RicksClips3000 top viral hits:\n{ricks}\n" if ricks else "")
+                    "\nSTYLE & TRENDING INSPIRATION SIGNALS (use ONLY for pacing/hook energy, DO NOT copy any subject already covered):\n"
+                    + (f"@RicksClips3000 top viral hits (style reference only):\n{ricks}\n" if ricks else "")
                     + (f"Trending YouTube English engineering/design Shorts:\n{trends}\n" if trends else "")
                 )
         except Exception as exc:
             print(f"Warning: trending topic gather skipped ({exc})", flush=True)
 
+    domain_name, domain_examples = TOPIC_DOMAINS[slot_idx % len(TOPIC_DOMAINS)]
+    banned_words_str = ", ".join(sorted(BANNED_REPEAT_SUBJECTS))
     topic_line = f"Use this exact engineering/design true-story topic: {requested_topic}" if requested_topic else (
-        "Pick ONE viral TRUE origin story or engineering riddle behind a FAMOUS EVERYDAY OBJECT, SPORTS DESIGN, OR ICONIC SHAPE (matching @RicksClips3000 & Akkii Clips' proven winners like Golf Ball Dimples, Wine Bottle Punts, Tape Measure Curves, and Shipping Container Corrugation) where an inventor or engineer made an odd shape change that looked wrong at first before physics proved it genius.\n"
-        "TOPIC & TITLE RULES (AKKII CLIPS NICHE + VIRAL STORY FORMULA):\n"
-        "- MUST spotlight an unmistakable everyday object, sports gear, or familiar shape everyone recognizes (e.g., why roller coaster loops are teardrops not circles, why baseballs have 108 raised stitches, why Pringles chips are saddle-curved, why padlocks have a tiny bottom hole, why escalator steps have side brushes, why rounded airplane windows replaced square ones, why tennis balls have fuzz, why manhole covers are round, why highway guardrails twist at the ends).\n"
-        "- Frame it as an active THIRD-PERSON true story or prototype test — NEVER dry textbook Q&A ('Have you ever wondered...', 'Science behind...') and NEVER vague obscure industrial stories.\n"
-        "- `yt_title`: EXACTLY 4-7 words in clean Title Case naming the FAMILIAR OBJECT or DESIGN + `#Shorts` at the end (ZERO emojis, ZERO question marks `?`), e.g. 'Why Roller Coaster Loops Are Teardrops #Shorts' or 'Why Baseballs Need 108 Stitches #Shorts'.\n"
-        "- Make it 100% original and NOT in the Already used topics list."
+        f"TODAY'S REQUIRED ENGINEERING DOMAIN: **{domain_name}** (e.g., {domain_examples}).\n"
+        "Pick ONE viral TRUE origin story, rescue mechanism, or counter-intuitive design paradox from TODAY'S REQUIRED DOMAIN where an inventor or engineer made an odd physical shape/cut/notch/mechanism that skeptics mocked before physics proved it genius.\n"
+        "STRICT ANTI-REPETITION & TOPIC RULES:\n"
+        f"- STRICTLY FORBIDDEN SUBJECTS (we already covered or overused them): {banned_words_str}.\n"
+        "- NEVER pick any sports ball (golf/tennis/baseball/etc.), snack packaging, soda can, wine bottle, or anything remotely similar to the Already used topics list.\n"
+        "- Frame it as an active THIRD-PERSON true story or prototype test — NEVER dry textbook Q&A ('Have you ever wondered...', 'Science behind...').\n"
+        "- `yt_title`: EXACTLY 4-7 words in clean Title Case naming the concrete object/mechanism + `#Shorts` at the end (ZERO emojis, ZERO question marks `?`).\n"
+        "- Make it 100% original and distinct in both subject AND setting from every item in Already used topics."
     )
-    return topic_line, signals_block, past
+    return topic_line, signals_block, past, slot_idx
 
 
 def build_3d_prompt(topic_line: str, signals_block: str, past: list[str], err_note: str) -> str:
@@ -274,8 +318,9 @@ Viral Retention & Story Architecture (TARGET 60%+ STAYED TO WATCH):
    - Right after bystanders/skeptics mock the hero or the naive fix fails dramatically, pivot with the exact phrase **`"You see,"`** followed by the counter-intuitive physical principle.
 4. **Rapid Visual Choreography — 16 to 22 Shots Across 3+ Scene Worlds (~2.2-3.4s per shot):**
    - Provide **16 to 22 shots** (`>= 16` required). Every shot after Shot 0 MUST have a `start_word` verbatim from `script` (no hyphenated words in `start_word` or `sfx`).
-   - **Frame-0 Storytelling Hook (`shots[0]`, `start_word: "__START__"`):** Start IN MEDIA RES with a dynamic medium/close camera (`cam_from` ~ `[0.35, 1.55, 2.55]`, `cam_to` ~ `[0, 1.45, 2.15]`, `tgt_from`/`tgt_to` focused on hero + 3D mechanism around `[0, 1.15..1.3, -0.25]`) in `outdoor`, `workshop`, or `cabin` — NEVER start on a static lecture table!
-   - Use **at least 3 distinct scenes** across the arc (`outdoor` daylight action -> `workshop`/`cabin` argument/failure -> `lab` glowing physics breakdown -> `outdoor`/`workshop` payoff) to create a rich light-contrast arc!
+   - **Frame-0 Storytelling Hook (`shots[0]`, `start_word: "__START__"`):** Start IN MEDIA RES with a dynamic medium/close camera (`cam_from` / `cam_to` angled freshly — vary height, side angle, or reverse zoom per episode!) focused on hero + 3D mechanism in the scene that best fits the story (`outdoor`, `workshop`, `cabin`, or `lab`) — NEVER copy the same default angles or always start on `outdoor`!
+   - Use **at least 3 distinct scenes** across the arc with varied visual pacing and **fresh cast wardrobe/hats** matched to the story (`flatcap`, `tophat`, `cap`, `beanie`, `goggles`, `hood`, `pilot` + fresh jacket/apron colors — do NOT reuse the same goggles+tophat pairing every episode!).
+   - Vary `voice` (`am_puck`, `am_michael`, `bm_george`, `bm_fable`), `music_mode` (`marimba` or `synth`), and `music_bpm` (`114-130`) so each video feels fresh.
    - Set `join_prev: true, dissolve: false` on consecutive shots inside the same scene for snappy whip-pans, push-ins, and high-angle reveals; set `dissolve: true` on scene changes.
    - Use `diagram` punchily: short alert/story banners (`mode: "alert"`, `title` <= 20 characters, `callout` <= 26 characters) during story beats, and `mode: "compare"` or `"diagram"` (`cam_from`/`cam_to` stepped back to `z ~ 3.4..3.8` so the board at `y ~ 2.08` is clear) when `"You see,"` reveals the physics!
    - Actors: ALWAYS include `"actors": [...]` as a JSON array (never `null`, use `[]` for pure close-ups), keeping characters beside or behind the stage centerpiece (`z` in `[-0.85, -0.65]`, `|x| <= 0.48` on close-ups `z < 3.0`, or `±0.72` on wider shots `z >= 3.2`) — NEVER inside `x in [-0.5, 0.5] & z in [-0.45, 0.25]`.
@@ -360,12 +405,14 @@ def generate_episode(requested_topic: str = "", engine: str = "3d") -> Path:
     if not api_key:
         raise RuntimeError("Missing GEMINI_API_KEY")
 
-    topic_line, signals_block, past = build_topic_context(requested_topic)
+    topic_line, signals_block, past, slot_idx = build_topic_context(requested_topic)
     prev_prop = CUSTOM_PROP_FILE.read_text(encoding="utf-8") if CUSTOM_PROP_FILE.exists() else ""
     prev_shots = SHOTS_25D_FILE.read_text(encoding="utf-8") if SHOTS_25D_FILE.exists() else ""
+    check_novelty = not bool(requested_topic)
 
     err_note = ""
-    for attempt in range(3):
+    attempts = 4
+    for attempt in range(attempts):
         prompt = (
             build_3d_prompt(topic_line, signals_block, past, err_note)
             if engine == "3d"
@@ -375,13 +422,13 @@ def generate_episode(requested_topic: str = "", engine: str = "3d") -> Path:
         try:
             raw = extract_json(text)
             if engine == "3d":
-                ep, prop_ts = validate_3d_episode(raw)
+                ep, prop_ts = validate_3d_episode(raw, past_titles=past, check_novelty=check_novelty, slot_idx=slot_idx)
                 CUSTOM_PROP_FILE.write_text(prop_ts + "\n", encoding="utf-8")
                 ok, ts_err = verify_typescript()
                 if not ok:
                     raise ValueError(f"TypeScript check failed on custom_prop_ts:\n{ts_err[:1200]}")
             else:
-                ep, shots_js = validate_25d_episode(raw)
+                ep, shots_js = validate_25d_episode(raw, past_titles=past, check_novelty=check_novelty)
                 SHOTS_25D_FILE.write_text(shots_js + "\n", encoding="utf-8")
                 ok, v_err = verify_25d_js()
                 if not ok:
@@ -401,7 +448,7 @@ def generate_episode(requested_topic: str = "", engine: str = "3d") -> Path:
         CUSTOM_PROP_FILE.write_text(prev_prop, encoding="utf-8")
     if engine == "25d" and prev_shots:
         SHOTS_25D_FILE.write_text(prev_shots, encoding="utf-8")
-    raise RuntimeError(f"Failed to generate valid {engine} episode after 3 attempts")
+    raise RuntimeError(f"Failed to generate valid {engine} episode after {attempts} attempts")
 
 
 if __name__ == "__main__":
