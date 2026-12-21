@@ -34,13 +34,14 @@ In the browser sign-in prompt, **select your new YouTube channel**. It saves `C:
 ## Live Upload Report (Auto-Updated)
 
 - **Channel:** Akkii Clips
-- **Total Uploaded (YouTube):** 13
+- **Total Uploaded (YouTube):** 14
 - **Total Cross-Posted (Instagram Reels):** 0
-- **Total Runs Logged:** 13
-- **Last Updated:** 2026-12-20 22:00:04 IST
+- **Total Runs Logged:** 14
+- **Last Updated:** 2026-12-22 02:04:17 IST
 
 | Date (IST) | Title | Status | YouTube | Instagram |
 |---|---|---|---|---|
+| 2026-12-22 02:04:14 IST | The Curved Wrench That Saved Trains #Shorts | uploaded | [Watch Short](https://youtube.com/shorts/OoLAnFRcCv8) | - |
 | 2026-12-20 22:00:02 IST | The Sand Barrels That Save Lives #Shorts | uploaded | [Watch Short](https://youtube.com/shorts/qPUlRY5LyRg) | - |
 | 2026-12-17 23:08:14 IST | Why Tennis Balls Need Fuzz #Shorts | uploaded | [Watch Short](https://youtube.com/shorts/xPMi1cmvPQ8) | - |
 | 2026-12-16 11:07:30 IST | Why Pringles Are Saddle Shaped #Shorts | uploaded | [Watch Short](https://youtube.com/shorts/Nq6UIvLAG2c) | - |
