@@ -34,13 +34,14 @@ In the browser sign-in prompt, **select your new YouTube channel**. It saves `C:
 ## Live Upload Report (Auto-Updated)
 
 - **Channel:** Akkii Clips
-- **Total Uploaded (YouTube):** 16
+- **Total Uploaded (YouTube):** 17
 - **Total Cross-Posted (Instagram Reels):** 0
-- **Total Runs Logged:** 16
-- **Last Updated:** 2026-12-23 23:45:49 IST
+- **Total Runs Logged:** 17
+- **Last Updated:** 2026-12-24 23:33:10 IST
 
 | Date (IST) | Title | Status | YouTube | Instagram |
 |---|---|---|---|---|
+| 2026-12-24 23:33:08 IST | Why Ships Have Giant Noses #Shorts | uploaded | [Watch Short](https://youtube.com/shorts/1Wuyyr7UIl0) | - |
 | 2026-12-23 23:45:46 IST | The Tool That Saved Firefighting #Shorts | uploaded | [Watch Short](https://youtube.com/shorts/v1iyOsueFMA) | - |
 | 2026-12-22 23:58:32 IST | Fresnel Lighthouse Lens Secret #Shorts | uploaded | [Watch Short](https://youtube.com/shorts/H-zw_NiZrVE) | - |
 | 2026-12-22 02:04:14 IST | The Curved Wrench That Saved Trains #Shorts | uploaded | [Watch Short](https://youtube.com/shorts/OoLAnFRcCv8) | - |
