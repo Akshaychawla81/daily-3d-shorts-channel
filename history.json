@@ -17,7 +17,8 @@
     "The Notched Glass of the Sea",
     "The Halligan Miracle Tool",
     "The Ship's Giant Nose",
-    "The Invisible Steering Wheel"
+    "The Invisible Steering Wheel",
+    "The Laminated Lock Secret"
   ],
   "uploads": [
     {
@@ -127,6 +128,12 @@
       "date_ist": "2026-12-25 23:34:21 IST",
       "slug": "the-conical-wheel-secret",
       "title": "Why Train Wheels Are Cones #Shorts",
+      "privacy": "public"
+    },
+    {
+      "date_ist": "2026-12-26 22:42:08 IST",
+      "slug": "why-he-layered-the-steel",
+      "title": "Why He Layered The Steel #Shorts",
       "privacy": "public"
     }
   ]

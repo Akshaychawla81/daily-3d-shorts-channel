@@ -34,13 +34,14 @@ In the browser sign-in prompt, **select your new YouTube channel**. It saves `C:
 ## Live Upload Report (Auto-Updated)
 
 - **Channel:** Akkii Clips
-- **Total Uploaded (YouTube):** 18
+- **Total Uploaded (YouTube):** 19
 - **Total Cross-Posted (Instagram Reels):** 0
-- **Total Runs Logged:** 18
-- **Last Updated:** 2026-12-25 23:34:24 IST
+- **Total Runs Logged:** 19
+- **Last Updated:** 2026-12-26 22:42:11 IST
 
 | Date (IST) | Title | Status | YouTube | Instagram |
 |---|---|---|---|---|
+| 2026-12-26 22:42:08 IST | Why He Layered The Steel #Shorts | uploaded | [Watch Short](https://youtube.com/shorts/RxPwyZWe61w) | - |
 | 2026-12-25 23:34:21 IST | Why Train Wheels Are Cones #Shorts | uploaded | [Watch Short](https://youtube.com/shorts/gR5ZhVi-rrY) | - |
 | 2026-12-24 23:33:08 IST | Why Ships Have Giant Noses #Shorts | uploaded | [Watch Short](https://youtube.com/shorts/1Wuyyr7UIl0) | - |
 | 2026-12-23 23:45:46 IST | The Tool That Saved Firefighting #Shorts | uploaded | [Watch Short](https://youtube.com/shorts/v1iyOsueFMA) | - |
