@@ -2,8 +2,8 @@
   "channel": "Akkii Clips",
   "channel_url": "https://www.youtube.com/channel/UCA4fJtT9O09DaltHho4vujw",
   "schedule": "Daily at 8:30 PM IST",
-  "last_updated_ist": "2026-12-26 22:42:11 IST",
-  "total_uploaded": 19,
+  "last_updated_ist": "2026-12-29 03:19:37 IST",
+  "total_uploaded": 20,
   "total_reels": 0,
   "queued_count": 0,
   "uploads": [
@@ -176,6 +176,15 @@
       "video_id": "RxPwyZWe61w",
       "shorts_url": "https://youtube.com/shorts/RxPwyZWe61w",
       "title": "Why He Layered The Steel #Shorts",
+      "status": "uploaded"
+    },
+    {
+      "timestamp_ist": "2026-12-29 03:19:35 IST",
+      "channel_id": "UCA4fJtT9O09DaltHho4vujw",
+      "channel_title": "Akkii Clips",
+      "video_id": "1H_5862Nx_8",
+      "shorts_url": "https://youtube.com/shorts/1H_5862Nx_8",
+      "title": "The Wasp Waist Aviation Secret #Shorts",
       "status": "uploaded"
     }
   ]
