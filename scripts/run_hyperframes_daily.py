@@ -533,7 +533,7 @@ def _safe_svg(raw_svg: str, fallback_accent: str, mode: str) -> str:
 </svg>"""
 
 
-def build_hyperframes_project(hf_dir: Path, plan: dict, pal: dict, duration: float, words: list[dict]) -> list[float]:
+def build_hyperframes_project(hf_dir: Path, plan: dict, pal: dict, duration: float, words: list[dict], has_real_hook: bool = True) -> list[float]:
     comp_dir = hf_dir / "compositions"
     comp_dir.mkdir(parents=True, exist_ok=True)
     sc = plan["scenes"]
@@ -592,8 +592,27 @@ def build_hyperframes_project(hf_dir: Path, plan: dict, pal: dict, duration: flo
 
     svg_cut = _safe_svg(plan.get("svg_cutaway", ""), pal["accent2"], "cut")
     svg_fix = _safe_svg(plan.get("svg_fix", ""), pal["good"], "fix")
+    s1_inner_svg = "" if has_real_hook else f'<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:34px;background:rgba(12,22,42,0.82);border-radius:30px;">{svg_cut}</div>'
+    motion_css = """
+    .particles { position:absolute; inset:0; pointer-events:none; overflow:hidden; }
+    .pt { position:absolute; border-radius:999px; opacity:0.45; }
+    .sheen { position:absolute; top:-20%; left:-45%; width:38%; height:140%; background:linear-gradient(90deg, transparent, rgba(255,255,255,0.16), transparent); pointer-events:none; }
+    .anim-svg path, .anim-svg line, .anim-svg polyline { animation: dashFlow 1.6s linear infinite; }
+    @keyframes dashFlow { to { stroke-dashoffset: -60; } }
+    """
+    motion_particles = f"""<div class="particles">
+      <div id="pt1" class="pt" style="left:14%;top:82%;width:12px;height:12px;background:{pal['accent']};"></div>
+      <div id="pt2" class="pt" style="left:82%;top:76%;width:10px;height:10px;background:{pal['accent2']};"></div>
+      <div id="pt3" class="pt" style="left:32%;top:88%;width:8px;height:8px;background:{pal['good']};"></div>
+      <div id="pt4" class="pt" style="left:68%;top:84%;width:14px;height:14px;background:{pal['accent']};"></div>
+    </div>"""
+    particle_js = """
+      .fromTo('#pt1', { y:0, opacity:0.2 }, { y:-900, opacity:0.7, duration:6.5, repeat:2, ease:'none' }, 0)
+      .fromTo('#pt2', { y:0, opacity:0.3 }, { y:-820, opacity:0.6, duration:5.2, repeat:2, ease:'none' }, 0.4)
+      .fromTo('#pt3', { y:0, opacity:0.2 }, { y:-960, opacity:0.65, duration:7.0, repeat:2, ease:'none' }, 0.2)
+      .fromTo('#pt4', { y:0, opacity:0.25 }, { y:-780, opacity:0.55, duration:5.8, repeat:2, ease:'none' }, 0.7)"""
 
-    # s1: Bright crisp Frame-0 macro hook (no blind off-target red ring)
+    # s1: Bright crisp Frame-0 macro hook + continuous sheen & particle motion
     (comp_dir / "s1.html").write_text(f"""<template>
   <style>
     #root {{ position:absolute; inset:0; font-family:'DejaVu Sans',Arial,sans-serif; color:#f8fafc; overflow:hidden; background:{pal['bg']}; }}
@@ -603,14 +622,16 @@ def build_hyperframes_project(hf_dir: Path, plan: dict, pal: dict, duration: flo
     .top {{ position:absolute; top:165px; left:68px; right:68px; text-align:center; display:flex; flex-direction:column; align-items:center; }}
     .pill {{ padding:12px 28px; border-radius:999px; background:rgba(15,23,42,0.82); border:2px solid {pal['accent']}; color:{pal['accent']}; font-size:26px; font-weight:900; letter-spacing:3px; }}
     .h1 {{ margin-top:22px; font-size:74px; font-weight:900; line-height:1.05; text-shadow:0 10px 30px rgba(0,0,0,0.85); }}
-    .frame {{ position:absolute; left:72px; right:72px; top:480px; height:760px; border-radius:32px; border:2.5px solid rgba(255,255,255,0.22); box-shadow:inset 0 0 60px rgba(0,0,0,0.25); pointer-events:none; }}
-    .tag {{ position:absolute; left:50%; transform:translateX(-50%); top:1280px; padding:16px 34px; border-radius:16px; background:{pal['accent']}; color:#070b14; font-size:30px; font-weight:900; letter-spacing:1.5px; white-space:nowrap; box-shadow:0 14px 36px rgba(0,0,0,0.55); }}
+    .frame {{ position:absolute; left:72px; right:72px; top:480px; height:720px; border-radius:32px; border:3px solid {pal['accent']}; box-shadow:0 28px 70px rgba(0,0,0,0.55); overflow:hidden; }}
+    .tag {{ position:absolute; left:50%; transform:translateX(-50%); top:1260px; padding:16px 34px; border-radius:16px; background:{pal['accent']}; color:#070b14; font-size:30px; font-weight:900; letter-spacing:1.5px; white-space:nowrap; box-shadow:0 14px 36px rgba(0,0,0,0.55); }}
+    {motion_css}
   </style>
   <div id="root" data-composition-id="s1" data-width="1080" data-height="1920">
     <img id="s1-bg" class="bg" src="../assets/hook.jpg" alt="hook" />
     <div class="vig"></div>
+    {motion_particles}
     <div id="s1-prog" class="prog"></div>
-    <div id="s1-fr" class="frame"></div>
+    <div id="s1-fr" class="frame anim-svg">{s1_inner_svg}<div id="s1-sh" class="sheen"></div></div>
     <div class="top">
       <div id="s1-pill" class="pill">{_esc(sc.get('hook_pill', 'HIDDEN ENGINEERING'))}</div>
       <h1 id="s1-h1" class="h1">{_esc(sc.get('hook_title', plan['title']))}</h1>
@@ -619,12 +640,14 @@ def build_hyperframes_project(hf_dir: Path, plan: dict, pal: dict, duration: flo
   </div>
   <script>
     const tl = gsap.timeline({{ paused: true }});
-    tl.fromTo('#s1-bg', {{ scale:1.0, y:0 }}, {{ scale:1.16, y:-22, duration:{s1_d}, ease:'power1.inOut' }}, 0)
+    tl.fromTo('#s1-bg', {{ scale:1.0, y:0 }}, {{ scale:1.22, y:-34, duration:{s1_d}, ease:'none' }}, 0)
       .fromTo('#s1-prog', {{ width:0 }}, {{ width:180, duration:{s1_d}, ease:'none' }}, 0)
-      .fromTo('#s1-pill', {{ y:-22, opacity:0 }}, {{ y:0, opacity:1, duration:0.38 }}, 0)
-      .fromTo('#s1-h1', {{ y:26, opacity:0 }}, {{ y:0, opacity:1, duration:0.46 }}, 0.08)
-      .fromTo('#s1-fr', {{ scale:0.96, opacity:0 }}, {{ scale:1, opacity:1, duration:0.48 }}, 0.15)
-      .fromTo('#s1-tag', {{ scale:0.65, opacity:0 }}, {{ scale:1, opacity:1, duration:0.45, ease:'back.out(1.7)' }}, 0.9);
+      .fromTo('#s1-pill', {{ y:-22, opacity:0 }}, {{ y:0, opacity:1, duration:0.35 }}, 0)
+      .fromTo('#s1-h1', {{ y:26, opacity:0 }}, {{ y:0, opacity:1, duration:0.42 }}, 0.08)
+      .fromTo('#s1-fr', {{ scale:0.93, opacity:0 }}, {{ scale:1, opacity:1, duration:0.48, ease:'back.out(1.4)' }}, 0.12)
+      .fromTo('#s1-sh', {{ x:-160, rotation:16 }}, {{ x:1220, rotation:16, duration:1.4, repeat:2, repeatDelay:1.0, ease:'power2.inOut' }}, 0.4)
+      .fromTo('#s1-tag', {{ scale:0.65, opacity:0 }}, {{ scale:1, opacity:1, duration:0.42, ease:'back.out(1.7)' }}, 0.8)
+      .to('#s1-tag', {{ scale:1.07, duration:0.75, repeat:5, yoyo:true, ease:'sine.inOut' }}, 1.4){particle_js};
     window.__timelines = window.__timelines || {{}}; window.__timelines['s1'] = tl;
   </script>
 </template>""", encoding="utf-8")
@@ -688,6 +711,7 @@ def build_hyperframes_project(hf_dir: Path, plan: dict, pal: dict, duration: flo
     .h1 {{ margin-top:20px; font-size:68px; font-weight:900; line-height:1.05; }}
     .stage {{ position:absolute; top:470px; left:66px; right:66px; padding:34px; border-radius:36px; background:rgba(12,22,42,0.94); border:3px solid {pal['accent2']}; box-shadow:0 32px 80px rgba(0,0,0,0.65); display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:660px; }}
     .tag {{ margin-top:24px; padding:12px 28px; border-radius:14px; background:{pal['accent2']}; color:#070b14; font-size:28px; font-weight:900; letter-spacing:1.5px; }}
+    {motion_css}
   </style>
   <div id="root" data-composition-id="s3" data-width="1080" data-height="1920">
     <div class="bg"></div>
@@ -697,8 +721,9 @@ def build_hyperframes_project(hf_dir: Path, plan: dict, pal: dict, duration: flo
       <div id="s3-p" class="pill">{_esc(sc.get('xray_pill', 'X-RAY CUTAWAY'))}</div>
       <h1 id="s3-h1" class="h1">{_esc(sc.get('xray_title', 'What Happens Inside'))}</h1>
     </div>
-    <div id="s3-st" class="stage">
+    <div id="s3-st" class="stage anim-svg" style="overflow:hidden;position:relative;">
       {svg_cut}
+      <div id="s3-sh" class="sheen"></div>
       <div id="s3-tag" class="tag">{_esc(sc.get('xray_tag', 'HIDDEN PHYSICS'))}</div>
     </div>
   </div>
@@ -708,7 +733,10 @@ def build_hyperframes_project(hf_dir: Path, plan: dict, pal: dict, duration: flo
       .fromTo('#s3-p', {{ y:-20, opacity:0 }}, {{ y:0, opacity:1, duration:0.35 }}, 0)
       .fromTo('#s3-h1', {{ y:26, opacity:0 }}, {{ y:0, opacity:1, duration:0.42 }}, 0.08)
       .fromTo('#s3-st', {{ scale:0.9, y:36, opacity:0 }}, {{ scale:1, y:0, opacity:1, duration:0.55, ease:'back.out(1.4)' }}, 0.18)
-      .fromTo('#s3-tag', {{ scale:0.65, opacity:0 }}, {{ scale:1, opacity:1, duration:0.42, ease:'back.out(1.7)' }}, 1.3);
+      .fromTo('#s3-st svg', {{ scale:0.96 }}, {{ scale:1.06, duration:{s3_d}, ease:'sine.inOut' }}, 0.4)
+      .fromTo('#s3-sh', {{ x:-200, rotation:16 }}, {{ x:1220, rotation:16, duration:1.5, repeat:3, repeatDelay:1.1, ease:'power2.inOut' }}, 0.7)
+      .fromTo('#s3-tag', {{ scale:0.65, opacity:0 }}, {{ scale:1, opacity:1, duration:0.42, ease:'back.out(1.7)' }}, 1.2)
+      .to('#s3-tag', {{ scale:1.08, duration:0.7, repeat:6, yoyo:true, ease:'sine.inOut' }}, 1.8);
     window.__timelines = window.__timelines || {{}}; window.__timelines['s3'] = tl;
   </script>
 </template>""", encoding="utf-8")
@@ -768,6 +796,7 @@ def build_hyperframes_project(hf_dir: Path, plan: dict, pal: dict, duration: flo
     .h1 {{ margin-top:20px; font-size:70px; font-weight:900; line-height:1.05; }}
     .stage {{ position:absolute; top:470px; left:66px; right:66px; padding:34px; border-radius:36px; background:rgba(8,26,22,0.94); border:3px solid {pal['good']}; box-shadow:0 32px 80px rgba(0,0,0,0.65); display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:660px; }}
     .note {{ margin-top:24px; font-size:32px; font-weight:800; color:#a7f3d0; text-align:center; }}
+    {motion_css}
   </style>
   <div id="root" data-composition-id="s5" data-width="1080" data-height="1920">
     <div class="bg"></div>
@@ -777,8 +806,9 @@ def build_hyperframes_project(hf_dir: Path, plan: dict, pal: dict, duration: flo
       <div id="s5-p" class="pill">{_esc(sc.get('fix_pill', 'ENGINEERED FIX'))}</div>
       <h1 id="s5-h1" class="h1">{_esc(sc.get('fix_title', 'The Smart Solution'))}</h1>
     </div>
-    <div id="s5-st" class="stage">
+    <div id="s5-st" class="stage anim-svg" style="overflow:hidden;position:relative;">
       {svg_fix}
+      <div id="s5-sh" class="sheen"></div>
       <div id="s5-n" class="note">&#10003; {_esc(sc.get('fix_note', 'Engineered to prevent failure'))}</div>
     </div>
   </div>
@@ -788,7 +818,9 @@ def build_hyperframes_project(hf_dir: Path, plan: dict, pal: dict, duration: flo
       .fromTo('#s5-p', {{ y:-20, opacity:0 }}, {{ y:0, opacity:1, duration:0.35 }}, 0)
       .fromTo('#s5-h1', {{ y:26, opacity:0 }}, {{ y:0, opacity:1, duration:0.42 }}, 0.08)
       .fromTo('#s5-st', {{ scale:0.9, y:36, opacity:0 }}, {{ scale:1, y:0, opacity:1, duration:0.55, ease:'back.out(1.4)' }}, 0.16)
-      .fromTo('#s5-n', {{ y:20, opacity:0 }}, {{ y:0, opacity:1, duration:0.4 }}, 1.1);
+      .fromTo('#s5-st svg', {{ scale:0.96 }}, {{ scale:1.06, duration:{s5_d}, ease:'sine.inOut' }}, 0.4)
+      .fromTo('#s5-sh', {{ x:-200, rotation:16 }}, {{ x:1220, rotation:16, duration:1.4, repeat:2, repeatDelay:1.0, ease:'power2.inOut' }}, 0.5)
+      .fromTo('#s5-n', {{ y:20, opacity:0 }}, {{ y:0, opacity:1, duration:0.4 }}, 1.0);
     window.__timelines = window.__timelines || {{}}; window.__timelines['s5'] = tl;
   </script>
 </template>""", encoding="utf-8")
@@ -954,7 +986,7 @@ def main():
     make_sfx_and_bgm(sfx_dir, bgm_path, dur, slot_idx)
 
     # 4. Build Hyperframes composition
-    cuts = build_hyperframes_project(hf_dir, plan, pal, dur + 0.45, words)
+    cuts = build_hyperframes_project(hf_dir, plan, pal, dur + 0.45, words, has_real_hook=ok_hook)
     if args.skip_render:
         print("Skip-render validation complete.", flush=True)
         return
