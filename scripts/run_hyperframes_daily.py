@@ -287,24 +287,28 @@ Return ONLY ONE valid JSON object:
   "yt_description": "2 crisp sentences explaining the hidden engineering + #Engineering #Physics #Shorts",
   "yt_tags": ["Shorts", "Engineering", "Physics", "HowItWorks", "HiddenDesign"],
   "script": "105-140 word script with danger/myth hook, 'You see,' pivot, seamless loop ending...",
-  "img_hook": "Vertical 9:16 photorealistic macro 3D render ... NO text, NO letters, NO numbers, NO logos, NO arrows, NO watermarks.",
-  "img_cutaway": "Vertical 9:16 photorealistic 3D engineering X-ray cutaway ... NO text, NO letters, NO numbers, NO logos, NO arrows, NO watermarks.",
-  "img_payoff": "Vertical 9:16 photorealistic macro 3D hero render ... NO text, NO letters, NO numbers, NO logos, NO arrows, NO watermarks.",
+  "img_hook": "Vertical 9:16 photorealistic macro 3D render ... bright crisp studio rim lighting ... NO text, NO letters, NO numbers, NO logos, NO arrows, NO watermarks.",
+  "img_cutaway": "Vertical 9:16 photorealistic 3D engineering X-ray cutaway ... bright crisp studio lighting ... NO text, NO letters, NO numbers, NO logos, NO arrows, NO watermarks.",
+  "img_payoff": "Vertical 9:16 photorealistic macro 3D hero render ... bright crisp studio lighting ... NO text, NO letters, NO numbers, NO logos, NO arrows, NO watermarks.",
+  "svg_cutaway": "<svg viewBox='0 0 720 460' width='720' height='460' xmlns='http://www.w3.org/2000/svg'>...clean geometric engineering cross-section diagram of the PROBLEM/FAILURE using bold strokes, #38bdf8/#ef4444/#f5b71b fills, clear arrows, minimal short 1-2 word labels...</svg>",
+  "svg_fix": "<svg viewBox='0 0 720 460' width='720' height='460' xmlns='http://www.w3.org/2000/svg'>...clean geometric engineering diagram of the ENGINEERED FIX using bold strokes, #10b981/#f5b71b/#e2e8f0 fills, clear motion/force arrows, minimal short 1-2 word labels...</svg>",
   "scenes": {{
     "hook_pill": "HIDDEN ENGINEERING",
     "hook_title": "Short 2-4 Word Hook",
-    "hook_tag": "LOOK RIGHT HERE",
+    "hook_tag": "LOOK CLOSELY",
     "myth_pill": "COMMON MYTH",
     "myth_title": "Short Myth Headline",
-    "myth_warn": "Dangerous Consequence",
+    "myth_bad": "What people assume (3-5 words)",
+    "myth_good": "What actually happens (3-5 words)",
     "xray_pill": "X-RAY CUTAWAY",
     "xray_title": "What Happens Inside",
     "xray_tag": "CORE CAUSE",
-    "stress_left": "1. PROBLEM",
+    "stress_left": "1. BUILDUP",
     "stress_right": "CRITICAL LIMIT",
     "stress_stamp": "FAILURE POINT",
     "fix_pill": "ENGINEERED FIX",
     "fix_title": "How It Saves It",
+    "fix_note": "Short 4-6 word mechanism summary",
     "payoff_pill": "GENIUS DESIGN",
     "payoff_title": "One Tiny Detail",
     "chip_left": "FAILS WITHOUT IT",
@@ -502,6 +506,33 @@ def _esc(val: str) -> str:
     return html.escape(str(val or "").strip())
 
 
+def _safe_svg(raw_svg: str, fallback_accent: str, mode: str) -> str:
+    s = (raw_svg or "").strip()
+    if "<svg" in s and "</svg>" in s and "<script" not in s.lower() and "onload" not in s.lower():
+        m = re.search(r"<svg\b.*?</svg>", s, re.DOTALL | re.IGNORECASE)
+        if m:
+            svg = m.group(0)
+            svg = re.sub(r"\s+on\w+\s*=\s*['\"][^'\"]*['\"]", "", svg, flags=re.IGNORECASE)
+            if "style=" not in svg[:120].lower():
+                svg = svg.replace("<svg", '<svg style="width:100%;height:auto;max-height:500px;display:block;"', 1)
+            return svg
+    # Clean crisp geometric fallback diagram if Gemini omits SVG
+    if mode == "fix":
+        return f"""<svg viewBox="0 0 720 420" style="width:100%;height:auto;display:block;" xmlns="http://www.w3.org/2000/svg">
+  <rect x="30" y="30" width="660" height="360" rx="26" fill="rgba(16,185,129,0.12)" stroke="{fallback_accent}" stroke-width="4"/>
+  <path d="M120 260 Q280 90 420 220 T610 150" fill="none" stroke="{fallback_accent}" stroke-width="10" stroke-linecap="round"/>
+  <circle cx="120" cy="260" r="18" fill="#f8fafc"/>
+  <circle cx="420" cy="220" r="18" fill="{fallback_accent}"/>
+  <circle cx="610" cy="150" r="22" fill="#f5b71b"/>
+</svg>"""
+    return f"""<svg viewBox="0 0 720 420" style="width:100%;height:auto;display:block;" xmlns="http://www.w3.org/2000/svg">
+  <rect x="30" y="30" width="660" height="360" rx="26" fill="rgba(239,68,68,0.10)" stroke="{fallback_accent}" stroke-width="4"/>
+  <line x1="120" y1="210" x2="600" y2="210" stroke="#ef4444" stroke-width="10" stroke-dasharray="18 12"/>
+  <circle cx="360" cy="210" r="78" fill="none" stroke="#f5b71b" stroke-width="8"/>
+  <path d="M360 110 L360 175 M360 245 L360 310" stroke="#ef4444" stroke-width="10" stroke-linecap="round"/>
+</svg>"""
+
+
 def build_hyperframes_project(hf_dir: Path, plan: dict, pal: dict, duration: float, words: list[dict]) -> list[float]:
     comp_dir = hf_dir / "compositions"
     comp_dir.mkdir(parents=True, exist_ok=True)
@@ -559,24 +590,27 @@ def build_hyperframes_project(hf_dir: Path, plan: dict, pal: dict, duration: flo
 </html>
 """, encoding="utf-8")
 
-    # s1: Frame-0 macro hook + pulsing ring
+    svg_cut = _safe_svg(plan.get("svg_cutaway", ""), pal["accent2"], "cut")
+    svg_fix = _safe_svg(plan.get("svg_fix", ""), pal["good"], "fix")
+
+    # s1: Bright crisp Frame-0 macro hook (no blind off-target red ring)
     (comp_dir / "s1.html").write_text(f"""<template>
   <style>
     #root {{ position:absolute; inset:0; font-family:'DejaVu Sans',Arial,sans-serif; color:#f8fafc; overflow:hidden; background:{pal['bg']}; }}
-    .bg {{ position:absolute; inset:0; width:1080px; height:1920px; object-fit:cover; }}
-    .vig {{ position:absolute; inset:0; background:linear-gradient(180deg, rgba(7,11,20,0.86) 0%, rgba(7,11,20,0.10) 32%, rgba(7,11,20,0.12) 72%, rgba(7,11,20,0.90) 100%); }}
-    .top {{ position:absolute; top:165px; left:70px; right:70px; text-align:center; display:flex; flex-direction:column; align-items:center; }}
-    .pill {{ padding:12px 28px; border-radius:999px; background:rgba(15,23,42,0.72); border:2px solid {pal['accent']}; color:{pal['accent']}; font-size:26px; font-weight:900; letter-spacing:3px; }}
-    .h1 {{ margin-top:22px; font-size:74px; font-weight:900; line-height:1.05; text-shadow:0 12px 32px rgba(0,0,0,0.82); }}
-    .tag {{ position:absolute; left:50%; transform:translateX(-50%); top:1290px; padding:14px 30px; border-radius:14px; background:{pal['danger']}; color:#fff; font-size:30px; font-weight:900; letter-spacing:1.5px; box-shadow:0 14px 36px rgba(0,0,0,0.55); }}
+    .bg {{ position:absolute; inset:0; width:1080px; height:1920px; object-fit:cover; filter:brightness(0.92) contrast(1.10) saturate(1.12); }}
+    .vig {{ position:absolute; inset:0; background:linear-gradient(180deg, rgba(7,11,20,0.84) 0%, rgba(7,11,20,0.08) 32%, rgba(7,11,20,0.08) 70%, rgba(7,11,20,0.88) 100%); }}
+    .prog {{ position:absolute; top:0; left:0; height:10px; background:{pal['accent']}; }}
+    .top {{ position:absolute; top:165px; left:68px; right:68px; text-align:center; display:flex; flex-direction:column; align-items:center; }}
+    .pill {{ padding:12px 28px; border-radius:999px; background:rgba(15,23,42,0.82); border:2px solid {pal['accent']}; color:{pal['accent']}; font-size:26px; font-weight:900; letter-spacing:3px; }}
+    .h1 {{ margin-top:22px; font-size:74px; font-weight:900; line-height:1.05; text-shadow:0 10px 30px rgba(0,0,0,0.85); }}
+    .frame {{ position:absolute; left:72px; right:72px; top:480px; height:760px; border-radius:32px; border:2.5px solid rgba(255,255,255,0.22); box-shadow:inset 0 0 60px rgba(0,0,0,0.25); pointer-events:none; }}
+    .tag {{ position:absolute; left:50%; transform:translateX(-50%); top:1280px; padding:16px 34px; border-radius:16px; background:{pal['accent']}; color:#070b14; font-size:30px; font-weight:900; letter-spacing:1.5px; white-space:nowrap; box-shadow:0 14px 36px rgba(0,0,0,0.55); }}
   </style>
   <div id="root" data-composition-id="s1" data-width="1080" data-height="1920">
     <img id="s1-bg" class="bg" src="../assets/hook.jpg" alt="hook" />
     <div class="vig"></div>
-    <svg style="position:absolute;inset:0;width:1080px;height:1920px;" viewBox="0 0 1080 1920">
-      <circle id="s1-r" cx="540" cy="1000" r="95" fill="none" stroke="{pal['danger']}" stroke-width="8" opacity="0.9"/>
-      <circle id="s1-p" cx="540" cy="1000" r="125" fill="none" stroke="{pal['danger']}" stroke-width="4" opacity="0"/>
-    </svg>
+    <div id="s1-prog" class="prog"></div>
+    <div id="s1-fr" class="frame"></div>
     <div class="top">
       <div id="s1-pill" class="pill">{_esc(sc.get('hook_pill', 'HIDDEN ENGINEERING'))}</div>
       <h1 id="s1-h1" class="h1">{_esc(sc.get('hook_title', plan['title']))}</h1>
@@ -585,169 +619,216 @@ def build_hyperframes_project(hf_dir: Path, plan: dict, pal: dict, duration: flo
   </div>
   <script>
     const tl = gsap.timeline({{ paused: true }});
-    tl.fromTo('#s1-bg', {{ scale:1.0, y:0 }}, {{ scale:1.18, y:-24, duration:{s1_d}, ease:'power1.inOut' }}, 0)
-      .fromTo('#s1-pill', {{ y:-22, opacity:0 }}, {{ y:0, opacity:1, duration:0.4 }}, 0)
-      .fromTo('#s1-h1', {{ y:26, opacity:0 }}, {{ y:0, opacity:1, duration:0.48 }}, 0.08)
-      .fromTo('#s1-r', {{ scale:0.65, opacity:0, transformOrigin:'540px 1000px' }}, {{ scale:1, opacity:0.9, duration:0.45, ease:'back.out(1.7)' }}, 0.9)
-      .fromTo('#s1-p', {{ scale:0.85, opacity:0.85, transformOrigin:'540px 1000px' }}, {{ scale:1.55, opacity:0, duration:1.0, repeat:4, ease:'power2.out' }}, 1.1)
-      .fromTo('#s1-tag', {{ scale:0.6, opacity:0 }}, {{ scale:1, opacity:1, duration:0.45, ease:'back.out(1.7)' }}, 1.4);
+    tl.fromTo('#s1-bg', {{ scale:1.0, y:0 }}, {{ scale:1.16, y:-22, duration:{s1_d}, ease:'power1.inOut' }}, 0)
+      .fromTo('#s1-prog', {{ width:0 }}, {{ width:180, duration:{s1_d}, ease:'none' }}, 0)
+      .fromTo('#s1-pill', {{ y:-22, opacity:0 }}, {{ y:0, opacity:1, duration:0.38 }}, 0)
+      .fromTo('#s1-h1', {{ y:26, opacity:0 }}, {{ y:0, opacity:1, duration:0.46 }}, 0.08)
+      .fromTo('#s1-fr', {{ scale:0.96, opacity:0 }}, {{ scale:1, opacity:1, duration:0.48 }}, 0.15)
+      .fromTo('#s1-tag', {{ scale:0.65, opacity:0 }}, {{ scale:1, opacity:1, duration:0.45, ease:'back.out(1.7)' }}, 0.9);
     window.__timelines = window.__timelines || {{}}; window.__timelines['s1'] = tl;
   </script>
 </template>""", encoding="utf-8")
 
-    # s2: Myth warning card
+    # s2: Crisp Myth vs Reality split glass cards
     (comp_dir / "s2.html").write_text(f"""<template>
   <style>
     #root {{ position:absolute; inset:0; font-family:'DejaVu Sans',Arial,sans-serif; color:#f8fafc; overflow:hidden; background:{pal['bg']}; }}
-    .bg {{ position:absolute; inset:0; width:1080px; height:1920px; object-fit:cover; filter:brightness(0.68) contrast(1.08); }}
-    .tint {{ position:absolute; inset:0; background:radial-gradient(circle at 50% 58%, rgba(239,68,68,0.20) 0%, rgba(7,11,20,0.86) 72%); }}
-    .top {{ position:absolute; top:195px; left:70px; right:70px; text-align:center; display:flex; flex-direction:column; align-items:center; }}
-    .alert {{ padding:14px 32px; border-radius:14px; background:{pal['danger']}; color:#fff; font-size:30px; font-weight:900; letter-spacing:2px; }}
-    .h1 {{ margin-top:26px; font-size:70px; font-weight:900; line-height:1.06; text-shadow:0 10px 30px rgba(0,0,0,0.82); }}
-    .warn {{ position:absolute; top:1190px; left:84px; right:84px; padding:34px 36px; border-radius:26px; background:rgba(15,23,42,0.9); border:3px solid {pal['danger']}; text-align:center; box-shadow:0 24px 60px rgba(0,0,0,0.68); }}
-    .wt {{ font-size:44px; font-weight:900; color:#f8fafc; }}
+    .bg {{ position:absolute; inset:0; width:1080px; height:1920px; object-fit:cover; filter:brightness(0.42) blur(4px); }}
+    .grid {{ position:absolute; inset:0; background-image:linear-gradient(rgba(148,163,184,0.07) 1px,transparent 1px),linear-gradient(90deg,rgba(148,163,184,0.07) 1px,transparent 1px); background-size:64px 64px; }}
+    .prog {{ position:absolute; top:0; left:0; height:10px; background:{pal['danger']}; }}
+    .top {{ position:absolute; top:180px; left:68px; right:68px; text-align:center; display:flex; flex-direction:column; align-items:center; }}
+    .alert {{ padding:12px 30px; border-radius:14px; background:{pal['danger']}; color:#fff; font-size:28px; font-weight:900; letter-spacing:2px; }}
+    .h1 {{ margin-top:24px; font-size:70px; font-weight:900; line-height:1.05; }}
+    .cards {{ position:absolute; top:560px; left:72px; right:72px; display:flex; flex-direction:column; gap:36px; }}
+    .card {{ padding:42px 38px; border-radius:28px; box-shadow:0 24px 60px rgba(0,0,0,0.58); }}
+    .bad {{ background:rgba(127,29,29,0.88); border:3px solid {pal['danger']}; }}
+    .good {{ background:rgba(6,78,59,0.90); border:3px solid {pal['good']}; }}
+    .ctag {{ font-size:26px; font-weight:900; letter-spacing:2px; }}
+    .ctxt {{ margin-top:12px; font-size:44px; font-weight:900; line-height:1.15; }}
   </style>
   <div id="root" data-composition-id="s2" data-width="1080" data-height="1920">
-    <img id="s2-bg" class="bg" src="../assets/hook.jpg" alt="myth" />
-    <div class="tint"></div>
+    <img class="bg" src="../assets/hook.jpg" alt="bg" />
+    <div class="grid"></div>
+    <div id="s2-prog" class="prog"></div>
     <div class="top">
       <div id="s2-al" class="alert">{_esc(sc.get('myth_pill', 'COMMON MYTH'))}</div>
       <h1 id="s2-h1" class="h1">{_esc(sc.get('myth_title', 'Not a Defect.'))}</h1>
     </div>
-    <div id="s2-w" class="warn"><div class="wt">&#9888; {_esc(sc.get('myth_warn', 'Costly Failure'))}</div></div>
+    <div class="cards">
+      <div id="s2-bad" class="card bad">
+        <div class="ctag" style="color:#fca5a5;">&#10007; WHAT PEOPLE ASSUME</div>
+        <div class="ctxt">{_esc(sc.get('myth_bad', sc.get('myth_warn', 'Looks like a flaw')))}</div>
+      </div>
+      <div id="s2-good" class="card good">
+        <div class="ctag" style="color:#6ee7b7;">&#10003; WHAT ACTUALLY HAPPENS</div>
+        <div class="ctxt">{_esc(sc.get('myth_good', 'Prevents sudden failure'))}</div>
+      </div>
+    </div>
   </div>
   <script>
     const tl = gsap.timeline({{ paused: true }});
-    tl.fromTo('#s2-bg', {{ scale:1.22, x:-15 }}, {{ scale:1.40, x:-50, duration:{s2_d}, ease:'power1.inOut' }}, 0)
-      .fromTo('#s2-al', {{ scale:0.7, opacity:0 }}, {{ scale:1, opacity:1, duration:0.38, ease:'back.out(1.6)' }}, 0)
-      .fromTo('#s2-h1', {{ y:26, opacity:0 }}, {{ y:0, opacity:1, duration:0.45 }}, 0.08)
-      .fromTo('#s2-w', {{ y:60, scale:0.9, opacity:0 }}, {{ y:0, scale:1, opacity:1, duration:0.45, ease:'back.out(1.6)' }}, 1.2)
-      .to('#s2-w', {{ x:10, duration:0.06, repeat:5, yoyo:true }}, 2.4);
+    tl.fromTo('#s2-prog', {{ width:180 }}, {{ width:360, duration:{s2_d}, ease:'none' }}, 0)
+      .fromTo('#s2-al', {{ scale:0.7, opacity:0 }}, {{ scale:1, opacity:1, duration:0.35, ease:'back.out(1.6)' }}, 0)
+      .fromTo('#s2-h1', {{ y:26, opacity:0 }}, {{ y:0, opacity:1, duration:0.42 }}, 0.08)
+      .fromTo('#s2-bad', {{ x:-60, opacity:0 }}, {{ x:0, opacity:1, duration:0.48, ease:'back.out(1.4)' }}, 0.35)
+      .fromTo('#s2-good', {{ x:60, opacity:0 }}, {{ x:0, opacity:1, duration:0.50, ease:'back.out(1.5)' }}, 1.4);
     window.__timelines = window.__timelines || {{}}; window.__timelines['s2'] = tl;
   </script>
 </template>""", encoding="utf-8")
 
-    # s3: X-ray reveal
+    # s3: Bespoke X-Ray SVG engineering cutaway card
     (comp_dir / "s3.html").write_text(f"""<template>
   <style>
     #root {{ position:absolute; inset:0; font-family:'DejaVu Sans',Arial,sans-serif; color:#f8fafc; overflow:hidden; background:{pal['bg']}; }}
-    .bg {{ position:absolute; inset:0; width:1080px; height:1920px; object-fit:cover; }}
-    .vig {{ position:absolute; inset:0; background:linear-gradient(180deg, rgba(7,11,20,0.88) 0%, rgba(7,11,20,0.08) 30%, rgba(7,11,20,0.08) 72%, rgba(7,11,20,0.90) 100%); }}
-    .top {{ position:absolute; top:160px; left:70px; right:70px; text-align:center; display:flex; flex-direction:column; align-items:center; }}
-    .pill {{ padding:12px 28px; border-radius:999px; background:rgba(15,23,42,0.78); border:2px solid {pal['accent2']}; color:{pal['accent2']}; font-size:26px; font-weight:900; letter-spacing:3px; }}
-    .h1 {{ margin-top:20px; font-size:70px; font-weight:900; line-height:1.05; text-shadow:0 10px 30px rgba(0,0,0,0.85); }}
-    .tag {{ position:absolute; right:70px; top:1120px; padding:14px 26px; border-radius:14px; background:{pal['accent2']}; color:#070b14; font-size:28px; font-weight:900; letter-spacing:1px; }}
+    .bg {{ position:absolute; inset:0; background:radial-gradient(circle at 50% 42%, rgba(56,189,248,0.22) 0%, {pal['bg']} 68%); }}
+    .grid {{ position:absolute; inset:0; background-image:linear-gradient(rgba(56,189,248,0.09) 1px,transparent 1px),linear-gradient(90deg,rgba(56,189,248,0.09) 1px,transparent 1px); background-size:56px 56px; }}
+    .prog {{ position:absolute; top:0; left:0; height:10px; background:{pal['accent2']}; }}
+    .top {{ position:absolute; top:160px; left:68px; right:68px; text-align:center; display:flex; flex-direction:column; align-items:center; }}
+    .pill {{ padding:12px 28px; border-radius:999px; background:rgba(15,23,42,0.85); border:2px solid {pal['accent2']}; color:{pal['accent2']}; font-size:26px; font-weight:900; letter-spacing:3px; }}
+    .h1 {{ margin-top:20px; font-size:68px; font-weight:900; line-height:1.05; }}
+    .stage {{ position:absolute; top:470px; left:66px; right:66px; padding:34px; border-radius:36px; background:rgba(12,22,42,0.94); border:3px solid {pal['accent2']}; box-shadow:0 32px 80px rgba(0,0,0,0.65); display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:660px; }}
+    .tag {{ margin-top:24px; padding:12px 28px; border-radius:14px; background:{pal['accent2']}; color:#070b14; font-size:28px; font-weight:900; letter-spacing:1.5px; }}
   </style>
   <div id="root" data-composition-id="s3" data-width="1080" data-height="1920">
-    <img id="s3-bg" class="bg" src="../assets/cutaway.jpg" alt="xray" />
-    <div class="vig"></div>
+    <div class="bg"></div>
+    <div class="grid"></div>
+    <div id="s3-prog" class="prog"></div>
     <div class="top">
       <div id="s3-p" class="pill">{_esc(sc.get('xray_pill', 'X-RAY CUTAWAY'))}</div>
       <h1 id="s3-h1" class="h1">{_esc(sc.get('xray_title', 'What Happens Inside'))}</h1>
     </div>
-    <div id="s3-tag" class="tag">{_esc(sc.get('xray_tag', 'HIDDEN PHYSICS'))}</div>
+    <div id="s3-st" class="stage">
+      {svg_cut}
+      <div id="s3-tag" class="tag">{_esc(sc.get('xray_tag', 'HIDDEN PHYSICS'))}</div>
+    </div>
   </div>
   <script>
     const tl = gsap.timeline({{ paused: true }});
-    tl.fromTo('#s3-bg', {{ scale:1.0, y:0 }}, {{ scale:1.16, y:-28, duration:{s3_d}, ease:'power1.inOut' }}, 0)
-      .fromTo('#s3-p', {{ y:-20, opacity:0 }}, {{ y:0, opacity:1, duration:0.38 }}, 0)
-      .fromTo('#s3-h1', {{ y:26, opacity:0 }}, {{ y:0, opacity:1, duration:0.45 }}, 0.08)
-      .fromTo('#s3-tag', {{ x:55, opacity:0 }}, {{ x:0, opacity:1, duration:0.45, ease:'back.out(1.6)' }}, 1.6);
+    tl.fromTo('#s3-prog', {{ width:360 }}, {{ width:540, duration:{s3_d}, ease:'none' }}, 0)
+      .fromTo('#s3-p', {{ y:-20, opacity:0 }}, {{ y:0, opacity:1, duration:0.35 }}, 0)
+      .fromTo('#s3-h1', {{ y:26, opacity:0 }}, {{ y:0, opacity:1, duration:0.42 }}, 0.08)
+      .fromTo('#s3-st', {{ scale:0.9, y:36, opacity:0 }}, {{ scale:1, y:0, opacity:1, duration:0.55, ease:'back.out(1.4)' }}, 0.18)
+      .fromTo('#s3-tag', {{ scale:0.65, opacity:0 }}, {{ scale:1, opacity:1, duration:0.42, ease:'back.out(1.7)' }}, 1.3);
     window.__timelines = window.__timelines || {{}}; window.__timelines['s3'] = tl;
   </script>
 </template>""", encoding="utf-8")
 
-    # s4: Stress / failure shake
+    # s4: Stress / Failure point animated gauge + zoomed cutaway
     (comp_dir / "s4.html").write_text(f"""<template>
   <style>
     #root {{ position:absolute; inset:0; font-family:'DejaVu Sans',Arial,sans-serif; color:#f8fafc; overflow:hidden; background:{pal['bg']}; }}
-    .bg {{ position:absolute; inset:0; width:1080px; height:1920px; object-fit:cover; }}
-    .vig {{ position:absolute; inset:0; background:linear-gradient(180deg, rgba(7,11,20,0.90) 0%, rgba(7,11,20,0.06) 32%, rgba(7,11,20,0.06) 72%, rgba(7,11,20,0.92) 100%); }}
+    .bg {{ position:absolute; inset:0; background:radial-gradient(circle at 50% 48%, rgba(239,68,68,0.24) 0%, {pal['bg']} 70%); }}
+    .prog {{ position:absolute; top:0; left:0; height:10px; background:{pal['danger']}; }}
     .top {{ position:absolute; top:160px; left:68px; right:68px; display:flex; justify-content:space-between; align-items:center; gap:18px; }}
     .b1 {{ padding:14px 24px; border-radius:14px; background:{pal['accent']}; color:#070b14; font-size:28px; font-weight:900; }}
     .b2 {{ padding:14px 24px; border-radius:14px; background:rgba(15,23,42,0.92); border:2.5px solid {pal['danger']}; color:{pal['danger']}; font-size:28px; font-weight:900; }}
-    .stamp {{ position:absolute; top:320px; left:50%; transform:translateX(-50%); padding:18px 40px; border-radius:16px; background:{pal['danger']}; color:#fff; font-size:44px; font-weight:900; letter-spacing:2px; white-space:nowrap; box-shadow:0 18px 48px rgba(0,0,0,0.65); }}
+    .meter-wrap {{ position:absolute; top:280px; left:68px; right:68px; padding:26px 30px; border-radius:22px; background:rgba(15,23,42,0.92); border:2px solid rgba(248,113,113,0.45); }}
+    .meter-lbl {{ font-size:24px; font-weight:800; color:#fca5a5; letter-spacing:2px; margin-bottom:14px; }}
+    .track {{ width:100%; height:34px; border-radius:999px; background:#1e293b; overflow:hidden; }}
+    .fill {{ height:100%; width:12%; border-radius:999px; background:linear-gradient(90deg, {pal['accent']}, {pal['danger']}); }}
+    .stage {{ position:absolute; top:480px; left:66px; right:66px; padding:28px; border-radius:36px; background:rgba(18,12,24,0.94); border:3px solid {pal['danger']}; box-shadow:0 30px 75px rgba(0,0,0,0.68); display:flex; align-items:center; justify-content:center; min-height:580px; overflow:hidden; }}
+    .stamp {{ position:absolute; top:1120px; left:50%; transform:translateX(-50%); padding:18px 42px; border-radius:16px; background:{pal['danger']}; color:#fff; font-size:44px; font-weight:900; letter-spacing:2px; white-space:nowrap; box-shadow:0 18px 48px rgba(239,68,68,0.45); }}
   </style>
   <div id="root" data-composition-id="s4" data-width="1080" data-height="1920">
-    <img id="s4-bg" class="bg" src="../assets/cutaway.jpg" alt="stress" />
-    <div class="vig"></div>
+    <div class="bg"></div>
+    <div id="s4-prog" class="prog"></div>
     <div class="top">
       <div id="s4-b1" class="b1">{_esc(sc.get('stress_left', '1. BUILDUP'))}</div>
       <div id="s4-b2" class="b2">{_esc(sc.get('stress_right', 'CRITICAL LIMIT'))}</div>
     </div>
+    <div class="meter-wrap">
+      <div class="meter-lbl">STRESS / WEAR LOAD</div>
+      <div class="track"><div id="s4-fill" class="fill"></div></div>
+    </div>
+    <div id="s4-box" class="stage">{svg_cut}</div>
     <div id="s4-st" class="stamp">{_esc(sc.get('stress_stamp', 'FAILURE POINT'))}</div>
   </div>
   <script>
     const tl = gsap.timeline({{ paused: true }});
-    tl.fromTo('#s4-bg', {{ scale:1.30, x:65, y:-40 }}, {{ scale:1.44, x:-65, y:-80, duration:{s4_d}, ease:'power1.inOut' }}, 0)
-      .fromTo('#s4-b1', {{ y:-20, opacity:0 }}, {{ y:0, opacity:1, duration:0.38 }}, 0)
-      .fromTo('#s4-b2', {{ scale:0.75, opacity:0 }}, {{ scale:1, opacity:1, duration:0.42, ease:'back.out(1.6)' }}, 0.8)
-      .fromTo('#s4-st', {{ scale:0.45, opacity:0, rotation:-5 }}, {{ scale:1, opacity:1, rotation:-2, duration:0.42, ease:'back.out(1.8)' }}, 2.0)
-      .to('#s4-bg', {{ x:-82, duration:0.06, repeat:6, yoyo:true }}, 2.2);
+    tl.fromTo('#s4-prog', {{ width:540 }}, {{ width:720, duration:{s4_d}, ease:'none' }}, 0)
+      .fromTo('#s4-b1', {{ y:-20, opacity:0 }}, {{ y:0, opacity:1, duration:0.35 }}, 0)
+      .fromTo('#s4-b2', {{ scale:0.75, opacity:0 }}, {{ scale:1, opacity:1, duration:0.42, ease:'back.out(1.6)' }}, 0.6)
+      .to('#s4-fill', {{ width:'95%', duration:2.0, ease:'power2.inOut' }}, 0.3)
+      .fromTo('#s4-box', {{ scale:0.95, opacity:0.8 }}, {{ scale:1.03, opacity:1, duration:{s4_d}, ease:'power1.inOut' }}, 0)
+      .fromTo('#s4-st', {{ scale:0.45, opacity:0, rotation:-5 }}, {{ scale:1, opacity:1, rotation:-2, duration:0.42, ease:'back.out(1.8)' }}, 1.8)
+      .to('#s4-box', {{ x:12, duration:0.06, repeat:6, yoyo:true }}, 2.1);
     window.__timelines = window.__timelines || {{}}; window.__timelines['s4'] = tl;
   </script>
 </template>""", encoding="utf-8")
 
-    # s5: Engineered fix
+    # s5: Engineered Fix bespoke SVG card
     (comp_dir / "s5.html").write_text(f"""<template>
   <style>
     #root {{ position:absolute; inset:0; font-family:'DejaVu Sans',Arial,sans-serif; color:#f8fafc; overflow:hidden; background:{pal['bg']}; }}
-    .bg {{ position:absolute; inset:0; width:1080px; height:1920px; object-fit:cover; }}
-    .vig {{ position:absolute; inset:0; background:linear-gradient(180deg, rgba(6,38,30,0.88) 0%, rgba(7,11,20,0.08) 32%, rgba(7,11,20,0.08) 72%, rgba(7,11,20,0.92) 100%); }}
-    .top {{ position:absolute; top:165px; left:70px; right:70px; text-align:center; display:flex; flex-direction:column; align-items:center; }}
-    .pill {{ padding:12px 28px; border-radius:999px; background:rgba(15,23,42,0.78); border:2px solid {pal['good']}; color:{pal['good']}; font-size:26px; font-weight:900; letter-spacing:3px; }}
-    .h1 {{ margin-top:22px; font-size:72px; font-weight:900; line-height:1.05; text-shadow:0 10px 30px rgba(0,0,0,0.85); }}
+    .bg {{ position:absolute; inset:0; background:radial-gradient(circle at 50% 42%, rgba(16,185,129,0.24) 0%, {pal['bg']} 70%); }}
+    .grid {{ position:absolute; inset:0; background-image:linear-gradient(rgba(16,185,129,0.08) 1px,transparent 1px),linear-gradient(90deg,rgba(16,185,129,0.08) 1px,transparent 1px); background-size:56px 56px; }}
+    .prog {{ position:absolute; top:0; left:0; height:10px; background:{pal['good']}; }}
+    .top {{ position:absolute; top:160px; left:68px; right:68px; text-align:center; display:flex; flex-direction:column; align-items:center; }}
+    .pill {{ padding:12px 28px; border-radius:999px; background:rgba(15,23,42,0.85); border:2px solid {pal['good']}; color:{pal['good']}; font-size:26px; font-weight:900; letter-spacing:3px; }}
+    .h1 {{ margin-top:20px; font-size:70px; font-weight:900; line-height:1.05; }}
+    .stage {{ position:absolute; top:470px; left:66px; right:66px; padding:34px; border-radius:36px; background:rgba(8,26,22,0.94); border:3px solid {pal['good']}; box-shadow:0 32px 80px rgba(0,0,0,0.65); display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:660px; }}
+    .note {{ margin-top:24px; font-size:32px; font-weight:800; color:#a7f3d0; text-align:center; }}
   </style>
   <div id="root" data-composition-id="s5" data-width="1080" data-height="1920">
-    <img id="s5-bg" class="bg" src="../assets/payoff.jpg" alt="fix" />
-    <div class="vig"></div>
+    <div class="bg"></div>
+    <div class="grid"></div>
+    <div id="s5-prog" class="prog"></div>
     <div class="top">
       <div id="s5-p" class="pill">{_esc(sc.get('fix_pill', 'ENGINEERED FIX'))}</div>
       <h1 id="s5-h1" class="h1">{_esc(sc.get('fix_title', 'The Smart Solution'))}</h1>
     </div>
+    <div id="s5-st" class="stage">
+      {svg_fix}
+      <div id="s5-n" class="note">&#10003; {_esc(sc.get('fix_note', 'Engineered to prevent failure'))}</div>
+    </div>
   </div>
   <script>
     const tl = gsap.timeline({{ paused: true }});
-    tl.fromTo('#s5-bg', {{ scale:1.02, y:16 }}, {{ scale:1.16, y:-20, duration:{s5_d}, ease:'power1.inOut' }}, 0)
-      .fromTo('#s5-p', {{ y:-20, opacity:0 }}, {{ y:0, opacity:1, duration:0.38 }}, 0)
-      .fromTo('#s5-h1', {{ y:26, opacity:0 }}, {{ y:0, opacity:1, duration:0.45 }}, 0.08);
+    tl.fromTo('#s5-prog', {{ width:720 }}, {{ width:900, duration:{s5_d}, ease:'none' }}, 0)
+      .fromTo('#s5-p', {{ y:-20, opacity:0 }}, {{ y:0, opacity:1, duration:0.35 }}, 0)
+      .fromTo('#s5-h1', {{ y:26, opacity:0 }}, {{ y:0, opacity:1, duration:0.42 }}, 0.08)
+      .fromTo('#s5-st', {{ scale:0.9, y:36, opacity:0 }}, {{ scale:1, y:0, opacity:1, duration:0.55, ease:'back.out(1.4)' }}, 0.16)
+      .fromTo('#s5-n', {{ y:20, opacity:0 }}, {{ y:0, opacity:1, duration:0.4 }}, 1.1);
     window.__timelines = window.__timelines || {{}}; window.__timelines['s5'] = tl;
   </script>
 </template>""", encoding="utf-8")
 
-    # s6: Payoff comparison chips
+    # s6: Crisp payoff over bright payoff visual + comparison chips
     (comp_dir / "s6.html").write_text(f"""<template>
   <style>
     #root {{ position:absolute; inset:0; font-family:'DejaVu Sans',Arial,sans-serif; color:#f8fafc; overflow:hidden; background:{pal['bg']}; }}
-    .bg {{ position:absolute; inset:0; width:1080px; height:1920px; object-fit:cover; filter:brightness(0.72); }}
-    .vig {{ position:absolute; inset:0; background:linear-gradient(180deg, rgba(7,11,20,0.88) 0%, rgba(7,11,20,0.18) 46%, rgba(7,11,20,0.94) 100%); }}
-    .top {{ position:absolute; top:180px; left:70px; right:70px; text-align:center; display:flex; flex-direction:column; align-items:center; }}
-    .pill {{ padding:12px 28px; border-radius:999px; background:rgba(15,23,42,0.8); border:2px solid {pal['accent']}; color:{pal['accent']}; font-size:26px; font-weight:900; letter-spacing:3px; }}
+    .bg {{ position:absolute; inset:0; width:1080px; height:1920px; object-fit:cover; filter:brightness(0.76) contrast(1.08); }}
+    .vig {{ position:absolute; inset:0; background:linear-gradient(180deg, rgba(7,11,20,0.88) 0%, rgba(7,11,20,0.18) 46%, rgba(7,11,20,0.92) 100%); }}
+    .prog {{ position:absolute; top:0; left:0; height:10px; background:{pal['accent']}; }}
+    .top {{ position:absolute; top:180px; left:68px; right:68px; text-align:center; display:flex; flex-direction:column; align-items:center; }}
+    .pill {{ padding:12px 28px; border-radius:999px; background:rgba(15,23,42,0.84); border:2px solid {pal['accent']}; color:{pal['accent']}; font-size:26px; font-weight:900; letter-spacing:3px; }}
     .h1 {{ margin-top:22px; font-size:74px; font-weight:900; line-height:1.05; text-shadow:0 10px 30px rgba(0,0,0,0.85); }}
-    .chips {{ position:absolute; top:1285px; left:68px; right:68px; display:flex; gap:20px; }}
-    .chip {{ flex:1; text-align:center; padding:22px 16px; border-radius:18px; font-size:28px; font-weight:900; letter-spacing:1px; box-shadow:0 16px 40px rgba(0,0,0,0.62); }}
+    .chips {{ position:absolute; top:1120px; left:64px; right:64px; display:flex; gap:20px; }}
+    .chip {{ flex:1; text-align:center; padding:34px 20px; border-radius:24px; font-size:30px; font-weight:900; letter-spacing:1px; box-shadow:0 18px 46px rgba(0,0,0,0.62); }}
     .c1 {{ background:{pal['danger']}; color:#fff; }}
     .c2 {{ background:{pal['good']}; color:#070b14; }}
   </style>
   <div id="root" data-composition-id="s6" data-width="1080" data-height="1920">
     <img id="s6-bg" class="bg" src="../assets/payoff.jpg" alt="payoff" />
     <div class="vig"></div>
+    <div id="s6-prog" class="prog"></div>
     <div class="top">
       <div id="s6-p" class="pill">{_esc(sc.get('payoff_pill', 'GENIUS DESIGN'))}</div>
       <h1 id="s6-h1" class="h1">{_esc(sc.get('payoff_title', 'Engineered To Last'))}</h1>
     </div>
     <div class="chips">
-      <div id="s6-c1" class="chip c1">{_esc(sc.get('chip_left', 'WITHOUT IT: FAILS'))}</div>
-      <div id="s6-c2" class="chip c2">{_esc(sc.get('chip_right', 'WITH IT: WORKS'))}</div>
+      <div id="s6-c1" class="chip c1">&#10007;<br/>{_esc(sc.get('chip_left', 'WITHOUT IT: FAILS'))}</div>
+      <div id="s6-c2" class="chip c2">&#10003;<br/>{_esc(sc.get('chip_right', 'WITH IT: WORKS'))}</div>
     </div>
   </div>
   <script>
     const tl = gsap.timeline({{ paused: true }});
-    tl.fromTo('#s6-bg', {{ scale:1.12 }}, {{ scale:1.24, duration:{s6_d}, ease:'power1.inOut' }}, 0)
-      .fromTo('#s6-p', {{ y:-20, opacity:0 }}, {{ y:0, opacity:1, duration:0.38 }}, 0)
-      .fromTo('#s6-h1', {{ y:26, opacity:0 }}, {{ y:0, opacity:1, duration:0.45 }}, 0.08)
-      .fromTo('#s6-c1', {{ x:-40, opacity:0 }}, {{ x:0, opacity:1, duration:0.45, ease:'back.out(1.6)' }}, 0.8)
-      .fromTo('#s6-c2', {{ x:40, opacity:0 }}, {{ x:0, opacity:1, duration:0.45, ease:'back.out(1.6)' }}, 1.4);
+    tl.fromTo('#s6-prog', {{ width:900 }}, {{ width:1080, duration:{s6_d}, ease:'none' }}, 0)
+      .fromTo('#s6-bg', {{ scale:1.10 }}, {{ scale:1.22, duration:{s6_d}, ease:'power1.inOut' }}, 0)
+      .fromTo('#s6-p', {{ y:-20, opacity:0 }}, {{ y:0, opacity:1, duration:0.35 }}, 0)
+      .fromTo('#s6-h1', {{ y:26, opacity:0 }}, {{ y:0, opacity:1, duration:0.42 }}, 0.08)
+      .fromTo('#s6-c1', {{ x:-40, opacity:0 }}, {{ x:0, opacity:1, duration:0.45, ease:'back.out(1.6)' }}, 0.6)
+      .fromTo('#s6-c2', {{ x:40, opacity:0 }}, {{ x:0, opacity:1, duration:0.45, ease:'back.out(1.6)' }}, 1.1);
     window.__timelines = window.__timelines || {{}}; window.__timelines['s6'] = tl;
   </script>
 </template>""", encoding="utf-8")
