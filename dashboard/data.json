@@ -2,8 +2,8 @@
   "channel": "Akkii Clips",
   "channel_url": "https://www.youtube.com/channel/UCA4fJtT9O09DaltHho4vujw",
   "schedule": "Daily at 8:30 PM IST",
-  "last_updated_ist": "2026-12-29 03:19:37 IST",
-  "total_uploaded": 20,
+  "last_updated_ist": "2026-12-30 00:26:45 IST",
+  "total_uploaded": 21,
   "total_reels": 0,
   "queued_count": 0,
   "uploads": [
@@ -185,6 +185,15 @@
       "video_id": "1H_5862Nx_8",
       "shorts_url": "https://youtube.com/shorts/1H_5862Nx_8",
       "title": "The Wasp Waist Aviation Secret #Shorts",
+      "status": "uploaded"
+    },
+    {
+      "timestamp_ist": "2026-12-30 00:26:42 IST",
+      "channel_id": "UCA4fJtT9O09DaltHho4vujw",
+      "channel_title": "Akkii Clips",
+      "video_id": "YlRXIzAE8IU",
+      "shorts_url": "https://youtube.com/shorts/YlRXIzAE8IU",
+      "title": "Why Overhead Wires Zig Zag #Shorts",
       "status": "uploaded"
     }
   ]
