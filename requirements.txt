@@ -1,5 +1,6 @@
 numpy
 scipy
+edge-tts
 kokoro-onnx
 faster-whisper
 google-api-python-client

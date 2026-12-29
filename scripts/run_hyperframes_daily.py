@@ -1,0 +1,871 @@
+"""Daily Hyperframes Shorts generator for Akkii Clips.
+
+Pipeline (single-runner, ~3-5 min end-to-end):
+  1. Gemini text API picks a fresh everyday-engineering topic from a rotating domain,
+     checks concept deduplication against history.json, and writes a tight 35-45s script
+     (105-150 words, Frame-0 danger/myth hook, "You see," pivot, seamless loop ending)
+     + 6 Hyperframes scene overlays + 3 photorealistic 9:16 image prompts + unique palette.
+  2. Gemini image API (`gemini-2.5-flash-image`) renders 3 bespoke 9:16 macro/cutaway images
+     (with a clean procedural gradient/blueprint fallback if image API is unavailable).
+  3. Edge TTS synthesizes neural voiceover (rotating across 4 crisp voices).
+  4. Faster-Whisper extracts exact word-level timestamps & builds gold-highlight `.ass` captions.
+  5. Procedural NumPy/wave generates a ducked tech-pulse music bed + timed SFX hits.
+  6. Hyperframes CLI renders 6 rapid-cut Ken Burns + HUD overlay scenes at 1080x1920 30fps.
+  7. FFmpeg mixes audio, burns captions, masters loudness (-14 LUFS), and uploads to YouTube.
+"""
+import argparse
+import asyncio
+import base64
+import html
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+import wave
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import edge_tts
+import numpy as np
+
+ROOT = Path(__file__).resolve().parent.parent
+HISTORY_FILE = ROOT / "history.json"
+WORK_DIR = ROOT / "work" / "hf_daily"
+ARTIFACTS_DIR = ROOT / "work" / "artifacts"
+IST = timezone(timedelta(hours=5, minutes=30))
+SR = 44100
+
+TEXT_MODELS = [
+    m.strip()
+    for m in os.environ.get(
+        "GEMINI_MODELS",
+        "gemini-2.5-flash,gemini-3-flash-preview,gemini-flash-latest,gemini-2.5-flash-lite",
+    ).split(",")
+    if m.strip()
+]
+IMAGE_MODEL = os.environ.get("GEMINI_IMAGE_MODEL", "gemini-2.5-flash-image").strip()
+
+EDGE_VOICES = [
+    "en-US-AndrewNeural",
+    "en-US-ChristopherNeural",
+    "en-GB-RyanNeural",
+    "en-US-BrianNeural",
+]
+
+TOPIC_DOMAINS = [
+    ("Everyday Locks, Fasteners & Hardware", "zipper teeth locks, drywall anchors, blind rivets, snap hooks, torque bolts"),
+    ("Roads, Bridges & Civil Safety", "rumble strips, guardrail terminals, manhole covers, bridge expansion fingers, floodgates"),
+    ("Tools, Presses & Shop Mechanisms", "ratchet wrenches, circular saw kerfs, hydraulic dampers, torque wrenches, vices"),
+    ("Maritime, Submarines & Harbor Gear", "anchor flukes, bulbous bows, cavitation propellers, bilge valves, lock gates"),
+    ("Railways, Metro & Heavy Track", "track frogs, rail expansion gaps, buffer stops, pantograph carbon strips, ballast stones"),
+    ("Aviation, Helicopters & Spacecraft", "winglet vortices, pitot tubes, ejection seats, thermal tiles, thrust reversers"),
+    ("Optics, Acoustics & Precision Gear", "anechoic wedges, tuning forks, parabolic reflectors, camera aperture blades"),
+    ("Rescue, Fire & Survival Gear", "fire hose fog nozzles, escape slides, safety relief valves, climbing cam devices"),
+]
+
+BANNED_SUBJECTS = {
+    "golf", "tennis", "baseball", "softball", "basketball", "soccer", "football",
+    "pringles", "roller coaster", "coaster", "wine", "soda", "jerrycan", "padlock",
+    "tape measure", "airplane window", "shipping container", "gas pump", "gas can",
+    "sand barrel", "fresnel", "wasp waist", "firefighting", "layered steel",
+    "curved wrench", "train wheel", "ship nose", "bulbous bow", "kafka",
+}
+
+STOPWORDS = {
+    "the", "and", "why", "how", "what", "are", "is", "was", "have", "has", "need",
+    "needs", "for", "with", "into", "from", "that", "this", "they", "he", "she",
+    "shorts", "secret", "genius", "invisible", "deadly", "shape", "shaped", "tiny",
+    "curve", "curved", "dents", "hole", "fuzz", "stitches", "dangerous", "saved",
+    "save", "lives", "tool", "actually", "never",
+}
+
+PALETTES = [
+    {"bg": "#070b14", "accent": "#f5b71b", "accent2": "#38bdf8", "danger": "#ef4444", "good": "#10b981"},
+    {"bg": "#080f18", "accent": "#38bdf8", "accent2": "#fb923c", "danger": "#f43f5e", "good": "#22c55e"},
+    {"bg": "#0d0b14", "accent": "#fb923c", "accent2": "#2dd4bf", "danger": "#ef4444", "good": "#34d399"},
+    {"bg": "#07110e", "accent": "#34d399", "accent2": "#f5b71b", "danger": "#f43f5e", "good": "#10b981"},
+    {"bg": "#0f0a12", "accent": "#facc15", "accent2": "#a78bfa", "danger": "#ef4444", "good": "#2dd4bf"},
+]
+
+
+def _subject_tokens(text: str) -> set[str]:
+    words = re.findall(r"[a-z0-9]+", (text or "").lower())
+    return {w for w in words if len(w) > 2 and w not in STOPWORDS}
+
+
+def call_gemini_text(prompt: str, api_key: str) -> tuple[str, str]:
+    payload = {
+        "contents": [{"parts": [{"text": prompt}]}],
+        "generationConfig": {"temperature": 0.9, "maxOutputTokens": 8192},
+    }
+    last_err = None
+    for round_idx, wait_s in enumerate((4, 12, 24), 1):
+        for model in TEXT_MODELS:
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+            req = urllib.request.Request(
+                url,
+                data=json.dumps(payload).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=120) as resp:
+                    data = json.loads(resp.read().decode("utf-8"))
+                return model, data["candidates"][0]["content"]["parts"][0]["text"]
+            except urllib.error.HTTPError as e:
+                body = e.read().decode("utf-8", errors="replace")
+                last_err = f"{model} HTTP {e.code}: {body[:200]}"
+                print(f"[gemini-text r{round_idx}] {last_err}", flush=True)
+                if e.code in (404, 429, 500, 502, 503, 504):
+                    time.sleep(2)
+                    continue
+                raise RuntimeError(last_err) from e
+            except Exception as e:
+                last_err = f"{model}: {e}"
+                print(f"[gemini-text r{round_idx}] {last_err}", flush=True)
+                time.sleep(2)
+        if round_idx < 3:
+            time.sleep(wait_s)
+    raise RuntimeError(f"All Gemini text models failed: {last_err}")
+
+
+def generate_fallback_png(out_path: Path, bg_hex: str, accent_hex: str, seed: int):
+    """Create a sleek dark radial-glow blueprint backdrop if image API fails."""
+    w, h = 1080, 1920
+    def hex_rgb(hx: str):
+        hx = hx.lstrip("#")
+        return np.array([int(hx[0:2], 16), int(hx[2:4], 16), int(hx[4:6], 16)], dtype=np.float32)
+
+    bg = hex_rgb(bg_hex)
+    ac = hex_rgb(accent_hex)
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    cy = h * (0.44 + 0.08 * ((seed % 3) - 1))
+    cx = w * (0.50 + 0.06 * (((seed + 1) % 3) - 1))
+    dist = np.sqrt(((xx - cx) / 560.0) ** 2 + ((yy - cy) / 700.0) ** 2)
+    glow = np.clip(1.0 - dist, 0.0, 1.0) ** 2.2
+    img = bg[None, None, :] + glow[:, :, None] * (ac[None, None, :] * 0.42)
+    # Subtle grid
+    grid = ((xx.astype(np.int32) % 64 == 0) | (yy.astype(np.int32) % 64 == 0)).astype(np.float32)
+    img += grid[:, :, None] * 14.0
+    rgb = np.clip(img, 0, 255).astype(np.uint8)
+    raw_ppm = out_path.with_suffix(".ppm")
+    with raw_ppm.open("wb") as f:
+        f.write(f"P6\n{w} {h}\n255\n".encode("ascii"))
+        f.write(rgb.tobytes())
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(raw_ppm), str(out_path)], check=True)
+    raw_ppm.unlink(missing_ok=True)
+
+
+def generate_image(prompt: str, api_key: str, out_path: Path, bg_hex: str, accent_hex: str, seed: int) -> bool:
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{IMAGE_MODEL}:generateContent?key={api_key}"
+    payload = {
+        "contents": [{"parts": [{"text": prompt}]}],
+        "generationConfig": {
+            "responseModalities": ["IMAGE"],
+            "imageConfig": {"aspectRatio": "9:16"},
+        },
+    }
+    for attempt in range(2):
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=120) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            parts = data.get("candidates", [{}])[0].get("content", {}).get("parts", [])
+            for pt in parts:
+                inl = pt.get("inlineData") or pt.get("inline_data")
+                if inl and inl.get("data"):
+                    raw_bytes = base64.b64decode(inl["data"])
+                    out_path.write_bytes(raw_bytes)
+                    print(f"Image OK ({len(raw_bytes):,} bytes): {out_path.name}", flush=True)
+                    return True
+            print(f"Image attempt {attempt + 1} returned no inlineData for {out_path.name}", flush=True)
+        except Exception as exc:
+            print(f"Image attempt {attempt + 1} failed ({out_path.name}): {exc}", flush=True)
+            time.sleep(3)
+    print(f"Using procedural fallback backdrop for {out_path.name}", flush=True)
+    generate_fallback_png(out_path, bg_hex, accent_hex, seed)
+    return False
+
+
+def extract_json(raw: str) -> dict:
+    raw = raw.strip()
+    m = re.search(r"```(?:json)?\s*(\{.*\})\s*```", raw, re.DOTALL)
+    if m:
+        raw = m.group(1)
+    return json.loads(raw)
+
+
+def build_plan(requested_topic: str, api_key: str) -> tuple[dict, int]:
+    history = json.loads(HISTORY_FILE.read_text(encoding="utf-8")) if HISTORY_FILE.exists() else {"topics": [], "uploads": []}
+    past = list({*history.get("topics", []), *[u.get("title", "") for u in history.get("uploads", []) if u.get("title")]})
+    slot_idx = len(history.get("uploads", []))
+    domain_name, domain_examples = TOPIC_DOMAINS[slot_idx % len(TOPIC_DOMAINS)]
+
+    signals = ""
+    if not requested_topic:
+        try:
+            sys.path.insert(0, str(ROOT / "scripts"))
+            from trending_topics import gather_topic_signals
+            sig = gather_topic_signals()
+            ricks = "\n".join(f"- [{r['views']:,} views] {r['title']}" for r in sig.get("ricks_clips", [])[:8])
+            if ricks:
+                signals = f"\nVIRAL HOOK STYLE REFERENCE ONLY (DO NOT copy topics):\n{ricks}\n"
+        except Exception as exc:
+            print(f"Warning: trending lookup skipped ({exc})", flush=True)
+
+    banned_str = ", ".join(sorted(BANNED_SUBJECTS))
+    topic_rule = (
+        f"Use this exact topic: {requested_topic}"
+        if requested_topic
+        else (
+            f"TODAY'S DOMAIN: **{domain_name}** (ideas: {domain_examples}).\n"
+            f"FORBIDDEN/ALREADY USED SUBJECTS (DO NOT REPEAT): {banned_str}.\n"
+            "Pick ONE surprising, real-world everyday engineering mystery or hidden shape inside TODAY'S DOMAIN that viewers can visually recognize instantly."
+        )
+    )
+
+    err_note = ""
+    for attempt in range(4):
+        prompt = f"""You are a viral YouTube Shorts director for Akkii Clips.
+{topic_rule}
+{signals}
+Already uploaded titles (NEVER repeat or paraphrase): {json.dumps(past)}
+{err_note}
+
+Write a **35-45 second** viral explainer script + visual storyboard for **Hyperframes + 3 photorealistic 9:16 3D renders**.
+STRICT VIRAL RULES (to break the 1.4K Shorts seed ceiling):
+1. `script`: **105-140 words** (tight 35-44s at +10% voice speed). Short punchy sentences (7-13 words).
+2. **Frame-0 Danger/Myth Hook (first sentence <= 12 words):** Start immediately with a visual mystery or consequence (e.g., "Sealing this tiny hole will destroy the lock." or "That crooked notch stops a train from derailing."). NEVER start with "Have you ever", "Did you know", or "Imagine".
+3. Include the exact phrase **"You see,"** roughly halfway through to reveal the hidden physics.
+4. **Seamless Loop Ending:** End the final sentence connecting smoothly back toward the opening line/idea (zero "subscribe", "follow", or CTAs).
+5. `yt_title`: **4-7 words** in clean Title Case naming the familiar object/feature + `#Shorts` ONLY (ZERO emojis, ZERO question marks `?`, ZERO extra hashtags).
+6. Provide **3 photorealistic vertical 9:16 image prompts** (`img_hook`, `img_cutaway`, `img_payoff`):
+   - Every prompt MUST request dark moody studio lighting, crisp metallic/material detail, generous dark negative space in the upper third and lower third for titles/captions, and end with `"NO text, NO letters, NO numbers, NO logos, NO arrows, NO watermarks."`
+   - `img_hook`: dramatic macro close-up of the real object highlighting the strange detail.
+   - `img_cutaway`: photorealistic 3D engineering X-ray cutaway showing the internal mechanism and failure mode (water/heat/stress/friction/cracking).
+   - `img_payoff`: clean hero macro render of the engineered solution working smoothly.
+
+Return ONLY ONE valid JSON object:
+{{
+  "slug": "kebab-case-slug",
+  "title": "Short Title",
+  "yt_title": "Why X Has Y #Shorts",
+  "yt_description": "2 crisp sentences explaining the hidden engineering + #Engineering #Physics #Shorts",
+  "yt_tags": ["Shorts", "Engineering", "Physics", "HowItWorks", "HiddenDesign"],
+  "script": "105-140 word script with danger/myth hook, 'You see,' pivot, seamless loop ending...",
+  "img_hook": "Vertical 9:16 photorealistic macro 3D render ... NO text, NO letters, NO numbers, NO logos, NO arrows, NO watermarks.",
+  "img_cutaway": "Vertical 9:16 photorealistic 3D engineering X-ray cutaway ... NO text, NO letters, NO numbers, NO logos, NO arrows, NO watermarks.",
+  "img_payoff": "Vertical 9:16 photorealistic macro 3D hero render ... NO text, NO letters, NO numbers, NO logos, NO arrows, NO watermarks.",
+  "scenes": {{
+    "hook_pill": "HIDDEN ENGINEERING",
+    "hook_title": "Short 2-4 Word Hook",
+    "hook_tag": "LOOK RIGHT HERE",
+    "myth_pill": "COMMON MYTH",
+    "myth_title": "Short Myth Headline",
+    "myth_warn": "Dangerous Consequence",
+    "xray_pill": "X-RAY CUTAWAY",
+    "xray_title": "What Happens Inside",
+    "xray_tag": "CORE CAUSE",
+    "stress_left": "1. PROBLEM",
+    "stress_right": "CRITICAL LIMIT",
+    "stress_stamp": "FAILURE POINT",
+    "fix_pill": "ENGINEERED FIX",
+    "fix_title": "How It Saves It",
+    "payoff_pill": "GENIUS DESIGN",
+    "payoff_title": "One Tiny Detail",
+    "chip_left": "FAILS WITHOUT IT",
+    "chip_right": "WORKS WITH IT"
+  }}
+}}"""
+        model, raw_text = call_gemini_text(prompt, api_key)
+        try:
+            plan = extract_json(raw_text)
+            script = (plan.get("script") or "").strip()
+            wc = len(script.split())
+            if not (100 <= wc <= 155):
+                raise ValueError(f"Script word count {wc} outside 100-155 range")
+            low = script.lower()
+            if "you see" not in low:
+                raise ValueError("Script missing 'You see,' pivot")
+            for b in ("subscribe", "follow for more", "like and", "link in bio"):
+                if b in low:
+                    raise ValueError(f"Banned CTA: {b}")
+            yt_title = re.sub(r"[^\x20-\x7E]+", "", (plan.get("yt_title") or plan.get("title") or "").replace("?", "")).strip()
+            if "#shorts" not in yt_title.lower():
+                yt_title = f"{yt_title} #Shorts"
+            plan["yt_title"] = yt_title[:100]
+            if not requested_topic:
+                combo = f"{plan.get('title', '')} {plan['yt_title']}".lower()
+                for kw in BANNED_SUBJECTS:
+                    if kw in combo:
+                        raise ValueError(f"Repeated banned subject '{kw}'")
+                cur_toks = _subject_tokens(combo)
+                for prev in past:
+                    ov = cur_toks & _subject_tokens(prev)
+                    if len(ov) >= 2:
+                        raise ValueError(f"Too similar to past video '{prev}' (shared {sorted(ov)})")
+            slug = re.sub(r"[^a-z0-9-]+", "-", (plan.get("slug") or plan.get("title") or "short").lower()).strip("-")[:60]
+            plan["slug"] = slug or "daily-engineering-short"
+            print(f"Plan OK via {model}: '{plan['yt_title']}' ({wc} words)", flush=True)
+            return plan, slot_idx
+        except Exception as exc:
+            err_note = f"\nPrevious attempt failed: {exc}. Fix carefully."
+            print(f"Plan attempt {attempt + 1} rejected: {exc}", flush=True)
+    raise RuntimeError("Failed to generate valid Hyperframes plan after 4 attempts")
+
+
+async def synth_edge_tts(text: str, voice: str, out_mp3: Path):
+    comm = edge_tts.Communicate(text, voice, rate="+10%")
+    await comm.save(str(out_mp3))
+
+
+def write_wav(path: Path, samples: np.ndarray):
+    s = np.clip(samples, -0.98, 0.98)
+    pcm = (s * 32767.0).astype(np.int16)
+    with wave.open(str(path), "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(SR)
+        wf.writeframes(pcm.tobytes())
+
+
+def make_sfx_and_bgm(sfx_dir: Path, bgm_path: Path, duration: float, slot_idx: int):
+    sfx_dir.mkdir(parents=True, exist_ok=True)
+    rng = np.random.default_rng(100 + slot_idx)
+
+    # whoosh
+    t = np.linspace(0, 0.34, int(SR * 0.34), endpoint=False)
+    n = rng.standard_normal(len(t))
+    env = np.sin(np.pi * t / 0.34) ** 1.6
+    freq = 300 + 1850 * (t / 0.34)
+    write_wav(sfx_dir / "whoosh.wav", env * (0.35 * np.sin(2 * np.pi * np.cumsum(freq) / SR) + 0.42 * np.convolve(n, np.ones(18) / 18, mode="same")) * 0.85)
+
+    # boom
+    t = np.linspace(0, 0.55, int(SR * 0.55), endpoint=False)
+    f = 118 * np.exp(-t * 4.1) + 33
+    write_wav(sfx_dir / "boom.wav", np.exp(-t * 5.0) * np.sin(2 * np.pi * np.cumsum(f) / SR) * 0.90)
+
+    # pop
+    t = np.linspace(0, 0.10, int(SR * 0.10), endpoint=False)
+    f = 580 * np.exp(-t * 20) + 195
+    write_wav(sfx_dir / "pop.wav", np.exp(-t * 28) * np.sin(2 * np.pi * np.cumsum(f) / SR) * 0.80)
+
+    # crack/impact
+    t = np.linspace(0, 0.30, int(SR * 0.30), endpoint=False)
+    burst = np.exp(-t * 38) + 0.65 * np.exp(-((t - 0.08) ** 2) / 0.0005)
+    write_wav(sfx_dir / "crack.wav", rng.standard_normal(len(t)) * burst * 0.78)
+
+    # ding
+    t = np.linspace(0, 0.75, int(SR * 0.75), endpoint=False)
+    ding = (
+        0.55 * np.sin(2 * np.pi * 880 * t) * np.exp(-t * 4.4)
+        + 0.30 * np.sin(2 * np.pi * 1760 * t) * np.exp(-t * 6.5)
+        + 0.15 * np.sin(2 * np.pi * 2640 * t) * np.exp(-t * 8.0)
+    )
+    write_wav(sfx_dir / "ding.wav", ding * 0.85)
+
+    # tech-pulse BGM rotated by slot_idx
+    bpm = 116 + (slot_idx % 5) * 3
+    total_len = int(SR * (duration + 1.0))
+    tt = np.linspace(0, duration + 1.0, total_len, endpoint=False)
+    bgm = np.zeros(total_len, dtype=np.float64)
+    beat_s = 60.0 / bpm
+    scales = [
+        [220.0, 261.63, 329.63, 293.66, 220.0, 246.94, 293.66, 196.0],
+        [164.81, 196.00, 246.94, 220.00, 164.81, 196.00, 261.63, 246.94],
+        [196.00, 233.08, 293.66, 261.63, 196.00, 220.00, 293.66, 174.61],
+    ]
+    notes = scales[slot_idx % len(scales)]
+    for b in range(int((duration + 1.0) / beat_s)):
+        start = int(b * beat_s * SR)
+        seg_n = int(min(beat_s * 0.90 * SR, total_len - start))
+        if seg_n <= 0:
+            break
+        lt = np.linspace(0, seg_n / SR, seg_n, endpoint=False)
+        hz = notes[b % len(notes)]
+        bgm[start : start + seg_n] += (0.44 * np.sin(2 * np.pi * hz * lt) + 0.16 * np.sin(2 * np.pi * hz * 2 * lt)) * np.exp(-lt * 6.5) * 0.28
+        if b % 2 == 0:
+            kn = min(int(0.16 * SR), total_len - start)
+            kt = np.linspace(0, kn / SR, kn, endpoint=False)
+            kf = 94 * np.exp(-kt * 21) + 42
+            bgm[start : start + kn] += np.exp(-kt * 16) * np.sin(2 * np.pi * np.cumsum(kf) / SR) * 0.24
+    bgm += 0.05 * (np.sin(2 * np.pi * (notes[0] / 2) * tt) + np.sin(2 * np.pi * (notes[0] * 0.75) * tt))
+    fi, fo = min(int(0.4 * SR), total_len), min(int(1.2 * SR), total_len)
+    bgm[:fi] *= np.linspace(0, 1, fi)
+    bgm[-fo:] *= np.linspace(1, 0, fo)
+    write_wav(bgm_path, bgm)
+
+
+def fmt_ass_time(sec: float) -> str:
+    sec = max(0.0, sec)
+    h, m, s = int(sec // 3600), int((sec % 3600) // 60), int(sec % 60)
+    cs = int(round((sec - int(sec)) * 100))
+    if cs >= 100:
+        cs -= 100
+        s += 1
+    return f"{h}:{m:02d}:{s:02d}.{cs:02d}"
+
+
+def build_ass(words: list[dict], accent_hex: str) -> str:
+    hx = accent_hex.lstrip("#")
+    # ASS BGR color format &H00BBGGRR&
+    bgr = f"&H00{hx[4:6]}{hx[2:4]}{hx[0:2]}&".upper()
+    header = f"""[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+WrapStyle: 2
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Cap,DejaVu Sans,70,&H00FFFFFF,{bgr},&H00090D16,&H90000000,-1,0,0,0,100,100,1,0,1,7,4,2,70,70,295,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+"""
+    lines = []
+    for i in range(0, len(words), 3):
+        chunk = words[i : i + 3]
+        for j, active in enumerate(chunk):
+            st, en = active["s"], active["e"]
+            if j + 1 < len(chunk):
+                en = max(en, chunk[j + 1]["s"])
+            elif i + 3 < len(words):
+                en = min(max(en, st + 0.12), words[i + 3]["s"])
+            parts = []
+            for k, w in enumerate(chunk):
+                txt = w["w"].strip()
+                parts.append(rf"{{\c{bgr}\fscx108\fscy108}}{txt}{{\c&H00FFFFFF&\fscx100\fscy100}}" if k == j else txt)
+            lines.append(f"Dialogue: 0,{fmt_ass_time(st)},{fmt_ass_time(en)},Cap,,0,0,0,,{' '.join(parts)}")
+    return header + "\n".join(lines) + "\n"
+
+
+def _esc(val: str) -> str:
+    return html.escape(str(val or "").strip())
+
+
+def build_hyperframes_project(hf_dir: Path, plan: dict, pal: dict, duration: float, words: list[dict]) -> list[float]:
+    comp_dir = hf_dir / "compositions"
+    comp_dir.mkdir(parents=True, exist_ok=True)
+    sc = plan["scenes"]
+
+    # Locate "You see" pivot to snap s3 X-ray reveal right onto the spoken reveal
+    pivot_t = duration * 0.40
+    for i in range(len(words) - 1):
+        if words[i]["w"].lower().strip(".,!?") == "you" and words[i + 1]["w"].lower().strip(".,!?") == "see":
+            pivot_t = max(8.0, min(duration * 0.56, words[i]["s"]))
+            break
+
+    s1_d = round(max(4.5, pivot_t * 0.52), 2)
+    s2_d = round(max(3.8, pivot_t - s1_d), 2)
+    t3 = round(s1_d + s2_d, 2)
+    rem = max(14.0, duration - t3)
+    s3_d = round(rem * 0.28, 2)
+    s4_d = round(rem * 0.28, 2)
+    s5_d = round(rem * 0.22, 2)
+    s6_d = round(max(3.5, duration - (t3 + s3_d + s4_d + s5_d)), 2)
+    total = round(t3 + s3_d + s4_d + s5_d + s6_d, 2)
+    cuts = [0.0, s1_d, t3, round(t3 + s3_d, 2), round(t3 + s3_d + s4_d, 2), round(t3 + s3_d + s4_d + s5_d, 2)]
+
+    (hf_dir / "package.json").write_text(json.dumps({"name": "hf-daily", "private": True, "type": "module"}, indent=2), encoding="utf-8")
+    (hf_dir / "hyperframes.json").write_text(json.dumps({"paths": {"blocks": "compositions", "assets": "assets"}, "authoringSkill": "hyperframes"}, indent=2), encoding="utf-8")
+
+    (hf_dir / "index.html").write_text(f"""<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1080, height=1920" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      * {{ margin: 0; padding: 0; box-sizing: border-box; }}
+      html, body {{ width: 1080px; height: 1920px; overflow: hidden; background: {pal['bg']}; }}
+      #root {{ position: relative; width: 1080px; height: 1920px; overflow: hidden; }}
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="{total}" data-width="1080" data-height="1920">
+      <div id="s1" class="clip" data-composition-id="s1" data-composition-src="compositions/s1.html" data-start="{cuts[0]}" data-duration="{s1_d}" data-track-index="0" data-track-kind="graphics" data-width="1080" data-height="1920"></div>
+      <div id="s2" class="clip" data-composition-id="s2" data-composition-src="compositions/s2.html" data-start="{cuts[1]}" data-duration="{s2_d}" data-track-index="0" data-track-kind="graphics" data-width="1080" data-height="1920"></div>
+      <div id="s3" class="clip" data-composition-id="s3" data-composition-src="compositions/s3.html" data-start="{cuts[2]}" data-duration="{s3_d}" data-track-index="0" data-track-kind="graphics" data-width="1080" data-height="1920"></div>
+      <div id="s4" class="clip" data-composition-id="s4" data-composition-src="compositions/s4.html" data-start="{cuts[3]}" data-duration="{s4_d}" data-track-index="0" data-track-kind="graphics" data-width="1080" data-height="1920"></div>
+      <div id="s5" class="clip" data-composition-id="s5" data-composition-src="compositions/s5.html" data-start="{cuts[4]}" data-duration="{s5_d}" data-track-index="0" data-track-kind="graphics" data-width="1080" data-height="1920"></div>
+      <div id="s6" class="clip" data-composition-id="s6" data-composition-src="compositions/s6.html" data-start="{cuts[5]}" data-duration="{s6_d}" data-track-index="0" data-track-kind="graphics" data-width="1080" data-height="1920"></div>
+    </div>
+    <script>
+      const tl = gsap.timeline({{ paused: true }});
+      window.__timelines = window.__timelines || {{}};
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>
+""", encoding="utf-8")
+
+    # s1: Frame-0 macro hook + pulsing ring
+    (comp_dir / "s1.html").write_text(f"""<template>
+  <style>
+    #root {{ position:absolute; inset:0; font-family:'DejaVu Sans',Arial,sans-serif; color:#f8fafc; overflow:hidden; background:{pal['bg']}; }}
+    .bg {{ position:absolute; inset:0; width:1080px; height:1920px; object-fit:cover; }}
+    .vig {{ position:absolute; inset:0; background:linear-gradient(180deg, rgba(7,11,20,0.86) 0%, rgba(7,11,20,0.10) 32%, rgba(7,11,20,0.12) 72%, rgba(7,11,20,0.90) 100%); }}
+    .top {{ position:absolute; top:165px; left:70px; right:70px; text-align:center; display:flex; flex-direction:column; align-items:center; }}
+    .pill {{ padding:12px 28px; border-radius:999px; background:rgba(15,23,42,0.72); border:2px solid {pal['accent']}; color:{pal['accent']}; font-size:26px; font-weight:900; letter-spacing:3px; }}
+    .h1 {{ margin-top:22px; font-size:74px; font-weight:900; line-height:1.05; text-shadow:0 12px 32px rgba(0,0,0,0.82); }}
+    .tag {{ position:absolute; left:50%; transform:translateX(-50%); top:1290px; padding:14px 30px; border-radius:14px; background:{pal['danger']}; color:#fff; font-size:30px; font-weight:900; letter-spacing:1.5px; box-shadow:0 14px 36px rgba(0,0,0,0.55); }}
+  </style>
+  <div id="root" data-composition-id="s1" data-width="1080" data-height="1920">
+    <img id="s1-bg" class="bg" src="../assets/hook.jpg" alt="hook" />
+    <div class="vig"></div>
+    <svg style="position:absolute;inset:0;width:1080px;height:1920px;" viewBox="0 0 1080 1920">
+      <circle id="s1-r" cx="540" cy="1000" r="95" fill="none" stroke="{pal['danger']}" stroke-width="8" opacity="0.9"/>
+      <circle id="s1-p" cx="540" cy="1000" r="125" fill="none" stroke="{pal['danger']}" stroke-width="4" opacity="0"/>
+    </svg>
+    <div class="top">
+      <div id="s1-pill" class="pill">{_esc(sc.get('hook_pill', 'HIDDEN ENGINEERING'))}</div>
+      <h1 id="s1-h1" class="h1">{_esc(sc.get('hook_title', plan['title']))}</h1>
+    </div>
+    <div id="s1-tag" class="tag">{_esc(sc.get('hook_tag', 'LOOK CLOSELY'))}</div>
+  </div>
+  <script>
+    const tl = gsap.timeline({{ paused: true }});
+    tl.fromTo('#s1-bg', {{ scale:1.0, y:0 }}, {{ scale:1.18, y:-24, duration:{s1_d}, ease:'power1.inOut' }}, 0)
+      .fromTo('#s1-pill', {{ y:-22, opacity:0 }}, {{ y:0, opacity:1, duration:0.4 }}, 0)
+      .fromTo('#s1-h1', {{ y:26, opacity:0 }}, {{ y:0, opacity:1, duration:0.48 }}, 0.08)
+      .fromTo('#s1-r', {{ scale:0.65, opacity:0, transformOrigin:'540px 1000px' }}, {{ scale:1, opacity:0.9, duration:0.45, ease:'back.out(1.7)' }}, 0.9)
+      .fromTo('#s1-p', {{ scale:0.85, opacity:0.85, transformOrigin:'540px 1000px' }}, {{ scale:1.55, opacity:0, duration:1.0, repeat:4, ease:'power2.out' }}, 1.1)
+      .fromTo('#s1-tag', {{ scale:0.6, opacity:0 }}, {{ scale:1, opacity:1, duration:0.45, ease:'back.out(1.7)' }}, 1.4);
+    window.__timelines = window.__timelines || {{}}; window.__timelines['s1'] = tl;
+  </script>
+</template>""", encoding="utf-8")
+
+    # s2: Myth warning card
+    (comp_dir / "s2.html").write_text(f"""<template>
+  <style>
+    #root {{ position:absolute; inset:0; font-family:'DejaVu Sans',Arial,sans-serif; color:#f8fafc; overflow:hidden; background:{pal['bg']}; }}
+    .bg {{ position:absolute; inset:0; width:1080px; height:1920px; object-fit:cover; filter:brightness(0.68) contrast(1.08); }}
+    .tint {{ position:absolute; inset:0; background:radial-gradient(circle at 50% 58%, rgba(239,68,68,0.20) 0%, rgba(7,11,20,0.86) 72%); }}
+    .top {{ position:absolute; top:195px; left:70px; right:70px; text-align:center; display:flex; flex-direction:column; align-items:center; }}
+    .alert {{ padding:14px 32px; border-radius:14px; background:{pal['danger']}; color:#fff; font-size:30px; font-weight:900; letter-spacing:2px; }}
+    .h1 {{ margin-top:26px; font-size:70px; font-weight:900; line-height:1.06; text-shadow:0 10px 30px rgba(0,0,0,0.82); }}
+    .warn {{ position:absolute; top:1190px; left:84px; right:84px; padding:34px 36px; border-radius:26px; background:rgba(15,23,42,0.9); border:3px solid {pal['danger']}; text-align:center; box-shadow:0 24px 60px rgba(0,0,0,0.68); }}
+    .wt {{ font-size:44px; font-weight:900; color:#f8fafc; }}
+  </style>
+  <div id="root" data-composition-id="s2" data-width="1080" data-height="1920">
+    <img id="s2-bg" class="bg" src="../assets/hook.jpg" alt="myth" />
+    <div class="tint"></div>
+    <div class="top">
+      <div id="s2-al" class="alert">{_esc(sc.get('myth_pill', 'COMMON MYTH'))}</div>
+      <h1 id="s2-h1" class="h1">{_esc(sc.get('myth_title', 'Not a Defect.'))}</h1>
+    </div>
+    <div id="s2-w" class="warn"><div class="wt">&#9888; {_esc(sc.get('myth_warn', 'Costly Failure'))}</div></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({{ paused: true }});
+    tl.fromTo('#s2-bg', {{ scale:1.22, x:-15 }}, {{ scale:1.40, x:-50, duration:{s2_d}, ease:'power1.inOut' }}, 0)
+      .fromTo('#s2-al', {{ scale:0.7, opacity:0 }}, {{ scale:1, opacity:1, duration:0.38, ease:'back.out(1.6)' }}, 0)
+      .fromTo('#s2-h1', {{ y:26, opacity:0 }}, {{ y:0, opacity:1, duration:0.45 }}, 0.08)
+      .fromTo('#s2-w', {{ y:60, scale:0.9, opacity:0 }}, {{ y:0, scale:1, opacity:1, duration:0.45, ease:'back.out(1.6)' }}, 1.2)
+      .to('#s2-w', {{ x:10, duration:0.06, repeat:5, yoyo:true }}, 2.4);
+    window.__timelines = window.__timelines || {{}}; window.__timelines['s2'] = tl;
+  </script>
+</template>""", encoding="utf-8")
+
+    # s3: X-ray reveal
+    (comp_dir / "s3.html").write_text(f"""<template>
+  <style>
+    #root {{ position:absolute; inset:0; font-family:'DejaVu Sans',Arial,sans-serif; color:#f8fafc; overflow:hidden; background:{pal['bg']}; }}
+    .bg {{ position:absolute; inset:0; width:1080px; height:1920px; object-fit:cover; }}
+    .vig {{ position:absolute; inset:0; background:linear-gradient(180deg, rgba(7,11,20,0.88) 0%, rgba(7,11,20,0.08) 30%, rgba(7,11,20,0.08) 72%, rgba(7,11,20,0.90) 100%); }}
+    .top {{ position:absolute; top:160px; left:70px; right:70px; text-align:center; display:flex; flex-direction:column; align-items:center; }}
+    .pill {{ padding:12px 28px; border-radius:999px; background:rgba(15,23,42,0.78); border:2px solid {pal['accent2']}; color:{pal['accent2']}; font-size:26px; font-weight:900; letter-spacing:3px; }}
+    .h1 {{ margin-top:20px; font-size:70px; font-weight:900; line-height:1.05; text-shadow:0 10px 30px rgba(0,0,0,0.85); }}
+    .tag {{ position:absolute; right:70px; top:1120px; padding:14px 26px; border-radius:14px; background:{pal['accent2']}; color:#070b14; font-size:28px; font-weight:900; letter-spacing:1px; }}
+  </style>
+  <div id="root" data-composition-id="s3" data-width="1080" data-height="1920">
+    <img id="s3-bg" class="bg" src="../assets/cutaway.jpg" alt="xray" />
+    <div class="vig"></div>
+    <div class="top">
+      <div id="s3-p" class="pill">{_esc(sc.get('xray_pill', 'X-RAY CUTAWAY'))}</div>
+      <h1 id="s3-h1" class="h1">{_esc(sc.get('xray_title', 'What Happens Inside'))}</h1>
+    </div>
+    <div id="s3-tag" class="tag">{_esc(sc.get('xray_tag', 'HIDDEN PHYSICS'))}</div>
+  </div>
+  <script>
+    const tl = gsap.timeline({{ paused: true }});
+    tl.fromTo('#s3-bg', {{ scale:1.0, y:0 }}, {{ scale:1.16, y:-28, duration:{s3_d}, ease:'power1.inOut' }}, 0)
+      .fromTo('#s3-p', {{ y:-20, opacity:0 }}, {{ y:0, opacity:1, duration:0.38 }}, 0)
+      .fromTo('#s3-h1', {{ y:26, opacity:0 }}, {{ y:0, opacity:1, duration:0.45 }}, 0.08)
+      .fromTo('#s3-tag', {{ x:55, opacity:0 }}, {{ x:0, opacity:1, duration:0.45, ease:'back.out(1.6)' }}, 1.6);
+    window.__timelines = window.__timelines || {{}}; window.__timelines['s3'] = tl;
+  </script>
+</template>""", encoding="utf-8")
+
+    # s4: Stress / failure shake
+    (comp_dir / "s4.html").write_text(f"""<template>
+  <style>
+    #root {{ position:absolute; inset:0; font-family:'DejaVu Sans',Arial,sans-serif; color:#f8fafc; overflow:hidden; background:{pal['bg']}; }}
+    .bg {{ position:absolute; inset:0; width:1080px; height:1920px; object-fit:cover; }}
+    .vig {{ position:absolute; inset:0; background:linear-gradient(180deg, rgba(7,11,20,0.90) 0%, rgba(7,11,20,0.06) 32%, rgba(7,11,20,0.06) 72%, rgba(7,11,20,0.92) 100%); }}
+    .top {{ position:absolute; top:160px; left:68px; right:68px; display:flex; justify-content:space-between; align-items:center; gap:18px; }}
+    .b1 {{ padding:14px 24px; border-radius:14px; background:{pal['accent']}; color:#070b14; font-size:28px; font-weight:900; }}
+    .b2 {{ padding:14px 24px; border-radius:14px; background:rgba(15,23,42,0.92); border:2.5px solid {pal['danger']}; color:{pal['danger']}; font-size:28px; font-weight:900; }}
+    .stamp {{ position:absolute; top:320px; left:50%; transform:translateX(-50%); padding:18px 40px; border-radius:16px; background:{pal['danger']}; color:#fff; font-size:44px; font-weight:900; letter-spacing:2px; white-space:nowrap; box-shadow:0 18px 48px rgba(0,0,0,0.65); }}
+  </style>
+  <div id="root" data-composition-id="s4" data-width="1080" data-height="1920">
+    <img id="s4-bg" class="bg" src="../assets/cutaway.jpg" alt="stress" />
+    <div class="vig"></div>
+    <div class="top">
+      <div id="s4-b1" class="b1">{_esc(sc.get('stress_left', '1. BUILDUP'))}</div>
+      <div id="s4-b2" class="b2">{_esc(sc.get('stress_right', 'CRITICAL LIMIT'))}</div>
+    </div>
+    <div id="s4-st" class="stamp">{_esc(sc.get('stress_stamp', 'FAILURE POINT'))}</div>
+  </div>
+  <script>
+    const tl = gsap.timeline({{ paused: true }});
+    tl.fromTo('#s4-bg', {{ scale:1.30, x:65, y:-40 }}, {{ scale:1.44, x:-65, y:-80, duration:{s4_d}, ease:'power1.inOut' }}, 0)
+      .fromTo('#s4-b1', {{ y:-20, opacity:0 }}, {{ y:0, opacity:1, duration:0.38 }}, 0)
+      .fromTo('#s4-b2', {{ scale:0.75, opacity:0 }}, {{ scale:1, opacity:1, duration:0.42, ease:'back.out(1.6)' }}, 0.8)
+      .fromTo('#s4-st', {{ scale:0.45, opacity:0, rotation:-5 }}, {{ scale:1, opacity:1, rotation:-2, duration:0.42, ease:'back.out(1.8)' }}, 2.0)
+      .to('#s4-bg', {{ x:-82, duration:0.06, repeat:6, yoyo:true }}, 2.2);
+    window.__timelines = window.__timelines || {{}}; window.__timelines['s4'] = tl;
+  </script>
+</template>""", encoding="utf-8")
+
+    # s5: Engineered fix
+    (comp_dir / "s5.html").write_text(f"""<template>
+  <style>
+    #root {{ position:absolute; inset:0; font-family:'DejaVu Sans',Arial,sans-serif; color:#f8fafc; overflow:hidden; background:{pal['bg']}; }}
+    .bg {{ position:absolute; inset:0; width:1080px; height:1920px; object-fit:cover; }}
+    .vig {{ position:absolute; inset:0; background:linear-gradient(180deg, rgba(6,38,30,0.88) 0%, rgba(7,11,20,0.08) 32%, rgba(7,11,20,0.08) 72%, rgba(7,11,20,0.92) 100%); }}
+    .top {{ position:absolute; top:165px; left:70px; right:70px; text-align:center; display:flex; flex-direction:column; align-items:center; }}
+    .pill {{ padding:12px 28px; border-radius:999px; background:rgba(15,23,42,0.78); border:2px solid {pal['good']}; color:{pal['good']}; font-size:26px; font-weight:900; letter-spacing:3px; }}
+    .h1 {{ margin-top:22px; font-size:72px; font-weight:900; line-height:1.05; text-shadow:0 10px 30px rgba(0,0,0,0.85); }}
+  </style>
+  <div id="root" data-composition-id="s5" data-width="1080" data-height="1920">
+    <img id="s5-bg" class="bg" src="../assets/payoff.jpg" alt="fix" />
+    <div class="vig"></div>
+    <div class="top">
+      <div id="s5-p" class="pill">{_esc(sc.get('fix_pill', 'ENGINEERED FIX'))}</div>
+      <h1 id="s5-h1" class="h1">{_esc(sc.get('fix_title', 'The Smart Solution'))}</h1>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({{ paused: true }});
+    tl.fromTo('#s5-bg', {{ scale:1.02, y:16 }}, {{ scale:1.16, y:-20, duration:{s5_d}, ease:'power1.inOut' }}, 0)
+      .fromTo('#s5-p', {{ y:-20, opacity:0 }}, {{ y:0, opacity:1, duration:0.38 }}, 0)
+      .fromTo('#s5-h1', {{ y:26, opacity:0 }}, {{ y:0, opacity:1, duration:0.45 }}, 0.08);
+    window.__timelines = window.__timelines || {{}}; window.__timelines['s5'] = tl;
+  </script>
+</template>""", encoding="utf-8")
+
+    # s6: Payoff comparison chips
+    (comp_dir / "s6.html").write_text(f"""<template>
+  <style>
+    #root {{ position:absolute; inset:0; font-family:'DejaVu Sans',Arial,sans-serif; color:#f8fafc; overflow:hidden; background:{pal['bg']}; }}
+    .bg {{ position:absolute; inset:0; width:1080px; height:1920px; object-fit:cover; filter:brightness(0.72); }}
+    .vig {{ position:absolute; inset:0; background:linear-gradient(180deg, rgba(7,11,20,0.88) 0%, rgba(7,11,20,0.18) 46%, rgba(7,11,20,0.94) 100%); }}
+    .top {{ position:absolute; top:180px; left:70px; right:70px; text-align:center; display:flex; flex-direction:column; align-items:center; }}
+    .pill {{ padding:12px 28px; border-radius:999px; background:rgba(15,23,42,0.8); border:2px solid {pal['accent']}; color:{pal['accent']}; font-size:26px; font-weight:900; letter-spacing:3px; }}
+    .h1 {{ margin-top:22px; font-size:74px; font-weight:900; line-height:1.05; text-shadow:0 10px 30px rgba(0,0,0,0.85); }}
+    .chips {{ position:absolute; top:1285px; left:68px; right:68px; display:flex; gap:20px; }}
+    .chip {{ flex:1; text-align:center; padding:22px 16px; border-radius:18px; font-size:28px; font-weight:900; letter-spacing:1px; box-shadow:0 16px 40px rgba(0,0,0,0.62); }}
+    .c1 {{ background:{pal['danger']}; color:#fff; }}
+    .c2 {{ background:{pal['good']}; color:#070b14; }}
+  </style>
+  <div id="root" data-composition-id="s6" data-width="1080" data-height="1920">
+    <img id="s6-bg" class="bg" src="../assets/payoff.jpg" alt="payoff" />
+    <div class="vig"></div>
+    <div class="top">
+      <div id="s6-p" class="pill">{_esc(sc.get('payoff_pill', 'GENIUS DESIGN'))}</div>
+      <h1 id="s6-h1" class="h1">{_esc(sc.get('payoff_title', 'Engineered To Last'))}</h1>
+    </div>
+    <div class="chips">
+      <div id="s6-c1" class="chip c1">{_esc(sc.get('chip_left', 'WITHOUT IT: FAILS'))}</div>
+      <div id="s6-c2" class="chip c2">{_esc(sc.get('chip_right', 'WITH IT: WORKS'))}</div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({{ paused: true }});
+    tl.fromTo('#s6-bg', {{ scale:1.12 }}, {{ scale:1.24, duration:{s6_d}, ease:'power1.inOut' }}, 0)
+      .fromTo('#s6-p', {{ y:-20, opacity:0 }}, {{ y:0, opacity:1, duration:0.38 }}, 0)
+      .fromTo('#s6-h1', {{ y:26, opacity:0 }}, {{ y:0, opacity:1, duration:0.45 }}, 0.08)
+      .fromTo('#s6-c1', {{ x:-40, opacity:0 }}, {{ x:0, opacity:1, duration:0.45, ease:'back.out(1.6)' }}, 0.8)
+      .fromTo('#s6-c2', {{ x:40, opacity:0 }}, {{ x:0, opacity:1, duration:0.45, ease:'back.out(1.6)' }}, 1.4);
+    window.__timelines = window.__timelines || {{}}; window.__timelines['s6'] = tl;
+  </script>
+</template>""", encoding="utf-8")
+
+    return cuts
+
+
+def mix_with_ffmpeg(raw_mp4: Path, mp3: Path, bgm: Path, sfx_dir: Path, ass_path: Path, cuts: list[float], out_mp4: Path):
+    def ms(sec: float) -> int:
+        return max(0, int(round(sec * 1000)))
+
+    pop_ms = ms(cuts[0] + 0.9)
+    wh = [ms(c) for c in cuts[1:]]
+    bm_ms = ms(cuts[1] + 1.2)
+    cr_ms = ms(cuts[3] + 2.0)
+    dg_ms = ms(cuts[5] + 1.4)
+
+    fc = (
+        f"[2:a]volume=0.22[bgm];"
+        f"[3:a]adelay={pop_ms}|{pop_ms},volume=0.52[p1];"
+        f"[4:a]asplit=5[w1][w2][w3][w4][w5];"
+        f"[w1]adelay={wh[0]}|{wh[0]},volume=0.38[wh1];"
+        f"[w2]adelay={wh[1]}|{wh[1]},volume=0.38[wh2];"
+        f"[w3]adelay={wh[2]}|{wh[2]},volume=0.38[wh3];"
+        f"[w4]adelay={wh[3]}|{wh[3]},volume=0.38[wh4];"
+        f"[w5]adelay={wh[4]}|{wh[4]},volume=0.38[wh5];"
+        f"[5:a]adelay={bm_ms}|{bm_ms},volume=0.58[bm];"
+        f"[6:a]adelay={cr_ms}|{cr_ms},volume=0.60[cr];"
+        f"[7:a]adelay={dg_ms}|{dg_ms},volume=0.55[dg];"
+        f"[1:a]volume=1.0[vo];"
+        f"[vo][bgm][p1][wh1][wh2][wh3][wh4][wh5][bm][cr][dg]amix=inputs=11:duration=first:normalize=0,"
+        f"loudnorm=I=-14:TP=-1.5:LRA=11[aout];"
+        f"[0:v]ass={ass_path.name}[vout]"
+    )
+    cmd = [
+        "ffmpeg", "-y",
+        "-i", str(raw_mp4),
+        "-i", str(mp3),
+        "-i", str(bgm),
+        "-i", str(sfx_dir / "pop.wav"),
+        "-i", str(sfx_dir / "whoosh.wav"),
+        "-i", str(sfx_dir / "boom.wav"),
+        "-i", str(sfx_dir / "crack.wav"),
+        "-i", str(sfx_dir / "ding.wav"),
+        "-filter_complex", fc,
+        "-map", "[vout]", "-map", "[aout]",
+        "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p",
+        "-c:a", "aac", "-b:a", "192k", "-shortest",
+        str(out_mp4),
+    ]
+    subprocess.run(cmd, cwd=str(ass_path.parent), check=True)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--topic", default=os.environ.get("SHORT_TOPIC", "").strip())
+    ap.add_argument("--dry-run", action="store_true", default=os.environ.get("DRY_RUN", "").lower() == "true")
+    ap.add_argument("--privacy", default=os.environ.get("YT_PRIVACY", "public").strip() or "public")
+    ap.add_argument("--publish-at-utc", default=os.environ.get("YT_PUBLISH_AT_UTC", "").strip())
+    ap.add_argument("--no-ig", action="store_true", default=os.environ.get("UPLOAD_TO_IG", "true").lower() == "false")
+    ap.add_argument("--skip-render", action="store_true", help="Validate plan + audio only")
+    args = ap.parse_args()
+
+    api_key = os.environ.get("GEMINI_API_KEY", "").lstrip("\ufeff").strip()
+    if not api_key:
+        raise RuntimeError("Missing GEMINI_API_KEY")
+
+    if WORK_DIR.exists():
+        shutil.rmtree(WORK_DIR)
+    hf_dir = WORK_DIR / "hf-project"
+    assets_dir = hf_dir / "assets"
+    sfx_dir = WORK_DIR / "sfx"
+    assets_dir.mkdir(parents=True, exist_ok=True)
+    ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
+
+    # 1. Plan & script
+    plan, slot_idx = build_plan(args.topic, api_key)
+    pal = PALETTES[slot_idx % len(PALETTES)]
+    voice = EDGE_VOICES[slot_idx % len(EDGE_VOICES)]
+    print(f"Using voice={voice} palette={pal['accent']}/{pal['accent2']}", flush=True)
+
+    # 2. Generate 3 bespoke 9:16 images
+    generate_image(plan["img_hook"], api_key, assets_dir / "hook.jpg", pal["bg"], pal["accent"], slot_idx)
+    generate_image(plan["img_cutaway"], api_key, assets_dir / "cutaway.jpg", pal["bg"], pal["accent2"], slot_idx + 1)
+    generate_image(plan["img_payoff"], api_key, assets_dir / "payoff.jpg", pal["bg"], pal["good"], slot_idx + 2)
+
+    # 3. Edge TTS narration + Whisper word timestamps
+    mp3_path = WORK_DIR / "narration.mp3"
+    asyncio.run(synth_edge_tts(plan["script"], voice, mp3_path))
+    from faster_whisper import WhisperModel
+    wmodel = WhisperModel(os.environ.get("WHISPER_MODEL", "base.en"), device="cpu", compute_type="int8")
+    segments, info = wmodel.transcribe(str(mp3_path), word_timestamps=True)
+    words = []
+    for seg in segments:
+        for w in seg.words or []:
+            tok = (w.word or "").strip()
+            if tok:
+                words.append({"w": tok, "s": round(float(w.start), 3), "e": round(float(w.end), 3)})
+    dur = float(info.duration)
+    print(f"Audio OK: {dur:.2f}s, {len(words)} words", flush=True)
+
+    ass_path = WORK_DIR / "captions.ass"
+    ass_path.write_text(build_ass(words, pal["accent"]), encoding="utf-8")
+    bgm_path = WORK_DIR / "music.wav"
+    make_sfx_and_bgm(sfx_dir, bgm_path, dur, slot_idx)
+
+    # 4. Build Hyperframes composition
+    cuts = build_hyperframes_project(hf_dir, plan, pal, dur + 0.45, words)
+    if args.skip_render:
+        print("Skip-render validation complete.", flush=True)
+        return
+
+    # 5. Render Hyperframes MP4
+    npx = "npx.cmd" if os.name == "nt" else "npx"
+    raw_mp4 = WORK_DIR / "hf_raw.mp4"
+    subprocess.run([npx, "--yes", "hyperframes@0.10.46", "render", "--output", str(raw_mp4)], cwd=str(hf_dir), check=True)
+
+    # 6. Mix voice + ducked BGM + SFX + burn Whisper captions + -14 LUFS
+    final_mp4 = ARTIFACTS_DIR / f"{plan['slug']}.mp4"
+    mix_with_ffmpeg(raw_mp4, mp3_path, bgm_path, sfx_dir, ass_path, cuts, final_mp4)
+    print(f"FINAL SHORT READY: {final_mp4} ({final_mp4.stat().st_size:,} bytes)", flush=True)
+
+    if args.dry_run:
+        print(f"Dry run complete: {final_mp4}", flush=True)
+        return
+
+    # 7. Upload to YouTube via upload_to_youtube.py
+    pkg_dir = WORK_DIR / "upload_pkg"
+    (pkg_dir / "renders").mkdir(parents=True, exist_ok=True)
+    shutil.copy2(final_mp4, pkg_dir / "renders" / final_mp4.name)
+    (pkg_dir / "script.json").write_text(json.dumps({
+        "yt_title": plan["yt_title"],
+        "yt_description": plan["yt_description"],
+        "yt_tags": plan.get("yt_tags", ["Shorts", "Engineering", "Physics"]),
+    }, indent=2, ensure_ascii=False), encoding="utf-8")
+
+    env = os.environ.copy()
+    env["YT_PUBLISH_AT_UTC"] = args.publish_at_utc
+    subprocess.run([sys.executable, str(ROOT / "upload_to_youtube.py"), str(pkg_dir), "--privacy", args.privacy, "--category", "27"], env=env, check=True)
+
+    # Optional IG Reels cross-post
+    ig_meta = {}
+    if not args.no_ig and (ROOT / "scripts" / "upload_to_ig.py").exists():
+        try:
+            sys.path.insert(0, str(ROOT / "scripts"))
+            from upload_to_ig import upload_reel
+            ig_meta = upload_reel(final_mp4, plan["yt_title"], plan["yt_description"]) or {}
+        except Exception as exc:
+            print(f"Warning: Instagram Reels upload skipped ({exc})", flush=True)
+
+    # 8. Update history.json
+    history = json.loads(HISTORY_FILE.read_text(encoding="utf-8")) if HISTORY_FILE.exists() else {"topics": [], "uploads": []}
+    if plan["title"] not in history["topics"]:
+        history["topics"].append(plan["title"])
+    entry = {
+        "date_ist": datetime.now(IST).strftime("%Y-%m-%d %H:%M:%S IST"),
+        "slug": plan["slug"],
+        "title": plan["yt_title"],
+        "privacy": args.privacy,
+        "engine": "hyperframes",
+    }
+    if ig_meta.get("permalink"):
+        entry["ig_url"] = ig_meta["permalink"]
+    history["uploads"].append(entry)
+    HISTORY_FILE.write_text(json.dumps(history, indent=2, ensure_ascii=False), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()
