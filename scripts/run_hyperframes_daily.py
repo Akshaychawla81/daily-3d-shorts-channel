@@ -721,7 +721,7 @@ def build_hyperframes_project(hf_dir: Path, plan: dict, pal: dict, duration: flo
       <div id="s3-p" class="pill">{_esc(sc.get('xray_pill', 'X-RAY CUTAWAY'))}</div>
       <h1 id="s3-h1" class="h1">{_esc(sc.get('xray_title', 'What Happens Inside'))}</h1>
     </div>
-    <div id="s3-st" class="stage anim-svg" style="overflow:hidden;position:relative;">
+    <div id="s3-st" class="stage anim-svg" style="overflow:hidden;">
       {svg_cut}
       <div id="s3-sh" class="sheen"></div>
       <div id="s3-tag" class="tag">{_esc(sc.get('xray_tag', 'HIDDEN PHYSICS'))}</div>
@@ -806,7 +806,7 @@ def build_hyperframes_project(hf_dir: Path, plan: dict, pal: dict, duration: flo
       <div id="s5-p" class="pill">{_esc(sc.get('fix_pill', 'ENGINEERED FIX'))}</div>
       <h1 id="s5-h1" class="h1">{_esc(sc.get('fix_title', 'The Smart Solution'))}</h1>
     </div>
-    <div id="s5-st" class="stage anim-svg" style="overflow:hidden;position:relative;">
+    <div id="s5-st" class="stage anim-svg" style="overflow:hidden;">
       {svg_fix}
       <div id="s5-sh" class="sheen"></div>
       <div id="s5-n" class="note">&#10003; {_esc(sc.get('fix_note', 'Engineered to prevent failure'))}</div>
