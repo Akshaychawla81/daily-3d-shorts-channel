@@ -25,6 +25,7 @@ import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import wave
 from datetime import datetime, timedelta, timezone
@@ -170,28 +171,51 @@ def generate_image(prompt: str, api_key: str, out_path: Path, bg_hex: str, accen
             "imageConfig": {"aspectRatio": "9:16"},
         },
     }
-    for attempt in range(2):
+    # Priority 1: Gemini native image model (if quota allows)
+    try:
         req = urllib.request.Request(
             url,
             data=json.dumps(payload).encode("utf-8"),
             headers={"Content-Type": "application/json"},
             method="POST",
         )
+        with urllib.request.urlopen(req, timeout=90) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        parts = data.get("candidates", [{}])[0].get("content", {}).get("parts", [])
+        for pt in parts:
+            inl = pt.get("inlineData") or pt.get("inline_data")
+            if inl and inl.get("data"):
+                raw_bytes = base64.b64decode(inl["data"])
+                out_path.write_bytes(raw_bytes)
+                print(f"Image OK via {IMAGE_MODEL} ({len(raw_bytes):,} bytes): {out_path.name}", flush=True)
+                return True
+    except Exception as exc:
+        print(f"Gemini image unavailable ({out_path.name}): {exc} -> trying Pollinations", flush=True)
+
+    # Priority 2: Free Pollinations.ai 9:16 render (cropped 8% off bottom to remove footer badge, scaled to 1080x1920)
+    enc = urllib.parse.quote(prompt[:420])
+    pol_url = f"https://image.pollinations.ai/prompt/{enc}?width=768&height=1344&nologo=true&seed={1000 + seed * 17}"
+    for attempt in range(2):
         try:
-            with urllib.request.urlopen(req, timeout=120) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-            parts = data.get("candidates", [{}])[0].get("content", {}).get("parts", [])
-            for pt in parts:
-                inl = pt.get("inlineData") or pt.get("inline_data")
-                if inl and inl.get("data"):
-                    raw_bytes = base64.b64decode(inl["data"])
-                    out_path.write_bytes(raw_bytes)
-                    print(f"Image OK ({len(raw_bytes):,} bytes): {out_path.name}", flush=True)
-                    return True
-            print(f"Image attempt {attempt + 1} returned no inlineData for {out_path.name}", flush=True)
+            req = urllib.request.Request(pol_url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=75) as resp:
+                raw_bytes = resp.read()
+            if len(raw_bytes) > 15000:
+                tmp = out_path.with_suffix(".raw.jpg")
+                tmp.write_bytes(raw_bytes)
+                subprocess.run([
+                    "ffmpeg", "-y", "-v", "error", "-i", str(tmp),
+                    "-vf", "crop=iw:ih*0.92:0:0,scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920",
+                    "-q:v", "2", str(out_path),
+                ], check=True)
+                tmp.unlink(missing_ok=True)
+                print(f"Image OK via Pollinations ({out_path.stat().st_size:,} bytes): {out_path.name}", flush=True)
+                return True
         except Exception as exc:
-            print(f"Image attempt {attempt + 1} failed ({out_path.name}): {exc}", flush=True)
+            print(f"Pollinations attempt {attempt + 1} failed ({out_path.name}): {exc}", flush=True)
             time.sleep(3)
+
+    # Priority 3: Clean procedural blueprint fallback
     print(f"Using procedural fallback backdrop for {out_path.name}", flush=True)
     generate_fallback_png(out_path, bg_hex, accent_hex, seed)
     return False
