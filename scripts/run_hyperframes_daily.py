@@ -348,9 +348,33 @@ Return ONLY ONE valid JSON object:
     raise RuntimeError("Failed to generate valid Hyperframes plan after 4 attempts")
 
 
-async def synth_edge_tts(text: str, voice: str, out_mp3: Path):
-    comm = edge_tts.Communicate(text, voice, rate="+10%")
-    await comm.save(str(out_mp3))
+async def synth_edge_tts_with_retry(text: str, voice: str, out_mp3: Path) -> bool:
+    candidates = [voice, *[v for v in EDGE_VOICES if v != voice]]
+    for attempt in range(4):
+        v = candidates[attempt % len(candidates)]
+        try:
+            comm = edge_tts.Communicate(text, v, rate="+10%")
+            await comm.save(str(out_mp3))
+            if out_mp3.exists() and out_mp3.stat().st_size > 10000:
+                print(f"Edge TTS OK ({v}, {out_mp3.stat().st_size:,} bytes)", flush=True)
+                return True
+        except Exception as exc:
+            print(f"Edge TTS attempt {attempt + 1} ({v}) failed: {exc}", flush=True)
+            await asyncio.sleep(2.5 * (attempt + 1))
+    return False
+
+
+def synth_kokoro_fallback(text: str, out_wav: Path):
+    """Fallback to local Kokoro ONNX if Edge TTS blocks the CI runner IP."""
+    ep_dir = ROOT / "src" / "films" / "episode"
+    ep_dir.mkdir(parents=True, exist_ok=True)
+    (ep_dir / "script.txt").write_text(text, encoding="utf-8")
+    subprocess.run([sys.executable, str(ROOT / "scripts" / "kokoro_voice.py"), "--film", "episode", "--voice", "am_puck", "--speed", "1.12"], check=True)
+    src_wav = ROOT / "public" / "episode" / "voice.wav"
+    if not src_wav.exists():
+        raise FileNotFoundError(f"Kokoro fallback did not produce {src_wav}")
+    shutil.copy2(src_wav, out_wav)
+    print(f"Kokoro fallback voice OK ({out_wav.stat().st_size:,} bytes)", flush=True)
 
 
 def write_wav(path: Path, samples: np.ndarray):
@@ -805,14 +829,32 @@ def main():
     voice = EDGE_VOICES[slot_idx % len(EDGE_VOICES)]
     print(f"Using voice={voice} palette={pal['accent']}/{pal['accent2']}", flush=True)
 
-    # 2. Generate 3 bespoke 9:16 images
-    generate_image(plan["img_hook"], api_key, assets_dir / "hook.jpg", pal["bg"], pal["accent"], slot_idx)
-    generate_image(plan["img_cutaway"], api_key, assets_dir / "cutaway.jpg", pal["bg"], pal["accent2"], slot_idx + 1)
-    generate_image(plan["img_payoff"], api_key, assets_dir / "payoff.jpg", pal["bg"], pal["good"], slot_idx + 2)
+    # 2. Generate 3 bespoke 9:16 images (if cutaway/payoff hit 402 after hook succeeds, craft color-graded detail crops of hook.jpg)
+    ok_hook = generate_image(plan["img_hook"], api_key, assets_dir / "hook.jpg", pal["bg"], pal["accent"], slot_idx)
+    ok_cut = generate_image(plan["img_cutaway"], api_key, assets_dir / "cutaway.jpg", pal["bg"], pal["accent2"], slot_idx + 1)
+    if not ok_cut and ok_hook:
+        subprocess.run([
+            "ffmpeg", "-y", "-v", "error", "-i", str(assets_dir / "hook.jpg"),
+            "-vf", "crop=iw*0.82:ih*0.82:iw*0.09:ih*0.10,scale=1080:1920,eq=brightness=-0.06:contrast=1.18:saturation=1.25,colorbalance=bs=0.14:bm=0.08",
+            "-q:v", "2", str(assets_dir / "cutaway.jpg"),
+        ], check=True)
+        print("Created high-contrast cyan detail crop for cutaway.jpg from hook.jpg", flush=True)
+    ok_pay = generate_image(plan["img_payoff"], api_key, assets_dir / "payoff.jpg", pal["bg"], pal["good"], slot_idx + 2)
+    if not ok_pay and ok_hook:
+        subprocess.run([
+            "ffmpeg", "-y", "-v", "error", "-i", str(assets_dir / "hook.jpg"),
+            "-vf", "crop=iw*0.86:ih*0.86:iw*0.07:ih*0.04,scale=1080:1920,eq=brightness=0.02:contrast=1.12:saturation=1.20,colorbalance=gs=0.10:rm=-0.04",
+            "-q:v", "2", str(assets_dir / "payoff.jpg"),
+        ], check=True)
+        print("Created emerald-graded hero crop for payoff.jpg from hook.jpg", flush=True)
 
-    # 3. Edge TTS narration + Whisper word timestamps
+    # 3. Edge TTS narration (with retry + Kokoro fallback) + Whisper word timestamps
     mp3_path = WORK_DIR / "narration.mp3"
-    asyncio.run(synth_edge_tts(plan["script"], voice, mp3_path))
+    voice_ok = asyncio.run(synth_edge_tts_with_retry(plan["script"], voice, mp3_path))
+    if not voice_ok:
+        fb_wav = WORK_DIR / "narration.wav"
+        synth_kokoro_fallback(plan["script"], fb_wav)
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(fb_wav), "-b:a", "128k", str(mp3_path)], check=True)
     from faster_whisper import WhisperModel
     wmodel = WhisperModel(os.environ.get("WHISPER_MODEL", "base.en"), device="cpu", compute_type="int8")
     segments, info = wmodel.transcribe(str(mp3_path), word_timestamps=True)
