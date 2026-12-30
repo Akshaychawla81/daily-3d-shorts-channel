@@ -2,8 +2,8 @@
   "channel": "Akkii Clips",
   "channel_url": "https://www.youtube.com/channel/UCA4fJtT9O09DaltHho4vujw",
   "schedule": "Daily at 8:30 PM IST",
-  "last_updated_ist": "2026-12-30 00:26:45 IST",
-  "total_uploaded": 21,
+  "last_updated_ist": "2026-12-31 00:02:57 IST",
+  "total_uploaded": 22,
   "total_reels": 0,
   "queued_count": 0,
   "uploads": [
@@ -194,6 +194,15 @@
       "video_id": "YlRXIzAE8IU",
       "shorts_url": "https://youtube.com/shorts/YlRXIzAE8IU",
       "title": "Why Overhead Wires Zig Zag #Shorts",
+      "status": "uploaded"
+    },
+    {
+      "timestamp_ist": "2026-12-31 00:02:55 IST",
+      "channel_id": "UCA4fJtT9O09DaltHho4vujw",
+      "channel_title": "Akkii Clips",
+      "video_id": "gvuxq_BzpG8",
+      "shorts_url": "https://youtube.com/shorts/gvuxq_BzpG8",
+      "title": "Why Planes Have Tiny Needles #Shorts",
       "status": "uploaded"
     }
   ]

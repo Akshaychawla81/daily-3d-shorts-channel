@@ -20,7 +20,8 @@
     "The Invisible Steering Wheel",
     "The Laminated Lock Secret",
     "The Wasp Waist Secret",
-    "Why Overhead Wires Zig Zag"
+    "Why Overhead Wires Zig Zag",
+    "The Airplane's Static Needles"
   ],
   "uploads": [
     {
@@ -148,6 +149,13 @@
       "date_ist": "2026-12-30 00:26:42 IST",
       "slug": "railway-wire-zigzag-secret",
       "title": "Why Overhead Wires Zig Zag #Shorts",
+      "privacy": "public",
+      "engine": "hyperframes"
+    },
+    {
+      "date_ist": "2026-12-31 00:02:55 IST",
+      "slug": "the-static-wick-secret",
+      "title": "Why Planes Have Tiny Needles #Shorts",
       "privacy": "public",
       "engine": "hyperframes"
     }
