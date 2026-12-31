@@ -1,0 +1,83 @@
+name: Upload Local Finalized Short
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: GitHub release tag holding the finalized MP4
+        required: true
+        type: string
+      asset_name:
+        description: MP4 asset filename inside the release
+        required: true
+        type: string
+      yt_title:
+        description: YouTube Shorts title
+        required: true
+        type: string
+      yt_description:
+        description: YouTube description
+        required: true
+        type: string
+      privacy:
+        description: YouTube visibility
+        required: false
+        default: 'public'
+        type: choice
+        options:
+          - public
+          - unlisted
+          - private
+
+permissions:
+  contents: read
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -q google-api-python-client google-auth-oauthlib
+
+      - name: Download finalized MP4 from release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p pkg/renders
+          gh release download "${{ inputs.release_tag }}" -p "${{ inputs.asset_name }}" -D pkg/renders
+          ls -lh pkg/renders
+
+      - name: Restore YouTube OAuth credentials
+        env:
+          YT_CLIENT_SECRET_JSON: ${{ secrets.YT_CLIENT_SECRET_JSON }}
+          YT_TOKEN_JSON: ${{ secrets.YT_TOKEN_JSON }}
+        run: |
+          test -n "$YT_CLIENT_SECRET_JSON" || { echo "Missing YT_CLIENT_SECRET_JSON"; exit 1; }
+          test -n "$YT_TOKEN_JSON" || { echo "Missing YT_TOKEN_JSON"; exit 1; }
+          printf '%s' "$YT_CLIENT_SECRET_JSON" > channel2_client_secret.json
+          printf '%s' "$YT_TOKEN_JSON" > channel2_token.json
+
+      - name: Upload to YouTube Shorts
+        env:
+          YT_TITLE: ${{ inputs.yt_title }}
+          YT_DESC: ${{ inputs.yt_description }}
+        run: |
+          python - << 'PY'
+          import json, os
+          from pathlib import Path
+          meta = {
+              "yt_title": os.environ["YT_TITLE"],
+              "yt_description": os.environ["YT_DESC"],
+              "yt_tags": ["Shorts", "Tennis", "Physics", "Engineering", "Aerodynamics"],
+          }
+          Path("pkg/script.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+          PY
+          python upload_to_youtube.py pkg --privacy "${{ inputs.privacy }}" --category 27
+
+      - name: Clean up secret files
+        if: always()
+        run: rm -f channel2_client_secret.json channel2_token.json

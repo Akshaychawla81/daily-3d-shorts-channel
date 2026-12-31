@@ -15,11 +15,11 @@ export const episode: FilmDef = {
   captions: {
     words: 2,
     minHold: 0.32,
-    y: 0.70,
+    y: 0.865,
     lead: 0.13,
     font: 'Inter',
     weight: 900,
-    size: 74,
+    size: 66,
     color: '#F4F1DE',
     stroke: 6,
     strokeColor: '#141016',

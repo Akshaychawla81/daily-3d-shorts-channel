@@ -5,198 +5,321 @@ export interface CustomPropRig {
   update: (state: string, p: number, t: number, word: string) => void;
 }
 
+// Generate a procedural high-res woven optic-yellow tennis felt texture + matching bump map
+function makeFeltTextures(isFuzzy: boolean): { map: THREE.CanvasTexture; bump: THREE.CanvasTexture } {
+  const S = 512;
+  const cColor = document.createElement('canvas');
+  cColor.width = S;
+  cColor.height = S;
+  const ctx = cColor.getContext('2d')!;
+
+  const cBump = document.createElement('canvas');
+  cBump.width = S;
+  cBump.height = S;
+  const btx = cBump.getContext('2d')!;
+
+  // Base optic yellow-green (authentic Championship tennis ball shade)
+  ctx.fillStyle = isFuzzy ? '#c9e629' : '#e5c71a';
+  ctx.fillRect(0, 0, S, S);
+  btx.fillStyle = '#808080';
+  btx.fillRect(0, 0, S, S);
+
+  if (isFuzzy) {
+    // Seeded pseudo-random fuzzy felt micro-fibers
+    let seed = 4219;
+    const rand = () => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    };
+    // Soft felt tonal mottling
+    for (let i = 0; i < 650; i++) {
+      const x = rand() * S;
+      const y = rand() * S;
+      const r = 3 + rand() * 8;
+      ctx.fillStyle = rand() > 0.5 ? 'rgba(225,248,95,0.22)' : 'rgba(155,186,18,0.20)';
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Thousands of fine woven fuzz strands for real close-up texture
+    for (let i = 0; i < 5500; i++) {
+      const x = rand() * S;
+      const y = rand() * S;
+      const len = 3 + rand() * 6;
+      const ang = rand() * Math.PI * 2;
+      const x2 = x + Math.cos(ang) * len;
+      const y2 = y + Math.sin(ang) * len;
+      ctx.strokeStyle = rand() > 0.45 ? 'rgba(240,255,150,0.42)' : 'rgba(130,160,12,0.34)';
+      ctx.lineWidth = 1.2 + rand() * 1.1;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+
+      const gv = Math.floor(70 + rand() * 145);
+      btx.strokeStyle = `rgb(${gv},${gv},${gv})`;
+      btx.lineWidth = 1.4;
+      btx.beginPath();
+      btx.moveTo(x, y);
+      btx.lineTo(x2, y2);
+      btx.stroke();
+    }
+  } else {
+    // Subtle glossy rubber grain for smooth ball
+    ctx.fillStyle = 'rgba(255,255,255,0.08)';
+    ctx.fillRect(0, 0, S, S);
+  }
+
+  const map = new THREE.CanvasTexture(cColor);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = THREE.RepeatWrapping;
+  map.wrapT = THREE.RepeatWrapping;
+  map.anisotropy = 4;
+
+  const bump = new THREE.CanvasTexture(cBump);
+  bump.wrapS = THREE.RepeatWrapping;
+  bump.wrapT = THREE.RepeatWrapping;
+  bump.anisotropy = 4;
+
+  return { map, bump };
+}
+
+// Authentic 3D parametric tennis ball hourglass seam curve
+function makeSeamCurve(radius: number): THREE.CatmullRomCurve3 {
+  const a = 0.44 * radius;
+  const b = 0.56 * radius;
+  const pts: THREE.Vector3[] = [];
+  const N = 96;
+  for (let i = 0; i < N; i++) {
+    const t = (i / N) * Math.PI * 2;
+    const x = a * Math.cos(t) + b * Math.cos(3 * t);
+    const y = a * Math.sin(t) - b * Math.sin(3 * t);
+    const z = 2 * Math.sqrt(a * b) * Math.sin(2 * t);
+    pts.push(new THREE.Vector3(x, y, z).normalize().multiplyScalar(radius * 1.008));
+  }
+  return new THREE.CatmullRomCurve3(pts, true);
+}
+
+// Soft velvet Fresnel-like fuzz rim shader for authentic backlit tennis fuzz halo
+function makeFuzzHaloMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.FrontSide,
+    uniforms: {
+      uColor: { value: new THREE.Color('#e4f97a') },
+    },
+    vertexShader: `
+      varying vec3 vNormal;
+      varying vec3 vViewDir;
+      void main() {
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vNormal = normalize(normalMatrix * normal);
+        vViewDir = normalize(-mv.xyz);
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uColor;
+      varying vec3 vNormal;
+      varying vec3 vViewDir;
+      void main() {
+        float rim = 1.0 - max(dot(vNormal, vViewDir), 0.0);
+        float glow = pow(rim, 2.2) * 0.68;
+        gl_FragColor = vec4(uColor, glow);
+      }
+    `,
+  });
+}
+
 export function buildCustomProp(parent: THREE.Object3D): CustomPropRig {
   const group = new THREE.Group();
   parent.add(group);
 
-  const railMat = new THREE.MeshStandardMaterial({ color: '#b5bec9', metalness: 0.75, roughness: 0.25 });
-  const sleeperMat = new THREE.MeshStandardMaterial({ color: '#6b3e26', roughness: 0.8 });
-  const wheelMat = new THREE.MeshStandardMaterial({ color: '#2b3445', metalness: 0.6, roughness: 0.35 });
-  const coneMat = new THREE.MeshStandardMaterial({ color: '#e9c46a', metalness: 0.35, roughness: 0.35 });
-  const trainCobalt = new THREE.MeshStandardMaterial({ color: '#1d3557', roughness: 0.45 });
-  const trainTerra = new THREE.MeshStandardMaterial({ color: '#d65a31', roughness: 0.45 });
-  const brassMat = new THREE.MeshStandardMaterial({ color: '#e9c46a', metalness: 0.2, roughness: 0.55 });
-  const sparkMat = new THREE.MeshBasicMaterial({ color: '#ff4d2e' });
-  const ringMat = new THREE.MeshBasicMaterial({ color: '#2ec4b6', transparent: true, opacity: 0.85 });
+  // Court Materials
+  const greenOutMat = new THREE.MeshStandardMaterial({ color: '#15803d', roughness: 0.86 });
+  const blueCourtMat = new THREE.MeshStandardMaterial({ color: '#1d4ed8', roughness: 0.78 });
+  const lineMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.55 });
+  const seamGrooveMat = new THREE.MeshStandardMaterial({ color: '#f1f5f9', roughness: 0.65 });
+  const netMat = new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.6, transparent: true, opacity: 0.82 });
+  const postMat = new THREE.MeshStandardMaterial({ color: '#1e293b', metalness: 0.72, roughness: 0.3 });
+  const redFlowMat = new THREE.MeshBasicMaterial({ color: '#ef4444', transparent: true, opacity: 0.84 });
+  const cyanFlowMat = new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.86 });
+  const goldArcMat = new THREE.MeshBasicMaterial({ color: '#facc15' });
+  const emeraldMat = new THREE.MeshBasicMaterial({ color: '#10b981', transparent: true, opacity: 0.9 });
 
-  // Track bed with wooden sleepers + twin steel rails
-  const track = new THREE.Group();
-  for (let i = -5; i <= 5; i++) {
-    const sleeper = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.025, 0.055), sleeperMat);
-    sleeper.position.set(0, 0.0125, i * 0.11);
-    sleeper.castShadow = true;
-    sleeper.receiveShadow = true;
-    track.add(sleeper);
+  // High-res felt & smooth textures
+  const smoothTex = makeFeltTextures(false);
+  const fuzzyTex = makeFeltTextures(true);
+
+  const smoothBallMat = new THREE.MeshStandardMaterial({
+    map: smoothTex.map,
+    roughness: 0.18,
+    metalness: 0.08,
+  });
+
+  const fuzzyBallMat = new THREE.MeshStandardMaterial({
+    map: fuzzyTex.map,
+    bumpMap: fuzzyTex.bump,
+    bumpScale: 0.011,
+    roughness: 0.96,
+    metalness: 0.0,
+  });
+
+  const haloMat = makeFuzzHaloMaterial();
+
+  // 1. Miniature 3D Tennis Court Deck
+  const courtBase = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.08, 0.78), greenOutMat);
+  courtBase.position.set(0, 0.04, 0);
+  courtBase.receiveShadow = true;
+  courtBase.castShadow = true;
+  group.add(courtBase);
+
+  const playSurface = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.015, 0.62), blueCourtMat);
+  playSurface.position.set(0, 0.084, 0);
+  playSurface.receiveShadow = true;
+  group.add(playSurface);
+
+  for (const lz of [-0.30, 0.30]) {
+    const l = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.014, 0.024), lineMat);
+    l.position.set(0, 0.104, lz);
+    group.add(l);
   }
-  const railL = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.045, 1.2), railMat);
-  railL.position.set(-0.21, 0.04, 0);
-  railL.castShadow = true;
-  railL.receiveShadow = true;
-  const railR = railL.clone();
-  railR.position.x = 0.21;
-  track.add(railL, railR);
-  group.add(track);
+  for (const lx of [-0.67, 0.67, 0.0]) {
+    const l = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.014, 0.62), lineMat);
+    l.position.set(lx, 0.104, 0);
+    group.add(l);
+  }
 
-  // Train carriage + front & rear wheelsets
-  const trainGroup = new THREE.Group();
-  trainGroup.position.set(0, 0.155, 0);
-  group.add(trainGroup);
+  // Center 3D Net + Posts
+  const netGroup = new THREE.Group();
+  for (const nz of [-0.33, 0.33]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.28, 12), postMat);
+    post.position.set(0, 0.22, nz);
+    post.castShadow = true;
+    netGroup.add(post);
+  }
+  const netTop = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.026, 0.68), lineMat);
+  netTop.position.set(0, 0.34, 0);
+  netGroup.add(netTop);
+  const netMesh = new THREE.Mesh(new THREE.BoxGeometry(0.010, 0.23, 0.65), netMat);
+  netMesh.position.set(0, 0.215, 0);
+  netGroup.add(netMesh);
+  group.add(netGroup);
 
-  const makeWheelPair = (zPos: number, isCone: boolean) => {
-    const pair = new THREE.Group();
-    pair.position.set(0, 0, zPos);
+  // Build authentic smooth or fuzzy 3D tennis ball with real hourglass seam (NO spikes!)
+  const makeBall = (radius: number, isFuzzy: boolean) => {
+    const g = new THREE.Group();
+    const sphere = new THREE.Mesh(
+      new THREE.SphereGeometry(radius, 32, 24),
+      isFuzzy ? fuzzyBallMat : smoothBallMat
+    );
+    sphere.castShadow = true;
+    sphere.receiveShadow = true;
+    g.add(sphere);
 
-    const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.5, 12), wheelMat);
-    axle.rotation.z = Math.PI / 2;
-    axle.castShadow = true;
-    pair.add(axle);
+    // Authentic recessed/rounded white rubber hourglass seam
+    const seamCurve = makeSeamCurve(radius);
+    const seamGeo = new THREE.TubeGeometry(seamCurve, 128, radius * 0.048, 12, true);
+    const seamMesh = new THREE.Mesh(seamGeo, seamGrooveMat);
+    g.add(seamMesh);
 
-    const wheelGeom = isCone
-      ? new THREE.CylinderGeometry(0.068, 0.128, 0.085, 28)
-      : new THREE.CylinderGeometry(0.098, 0.098, 0.085, 28);
-    const flangeGeom = new THREE.CylinderGeometry(0.145, 0.145, 0.018, 28);
-    const mat = isCone ? coneMat : wheelMat;
-
-    const buildSideWheel = (side: -1 | 1) => {
-      const pivot = new THREE.Group();
-      pivot.position.set(side * 0.21, 0, 0);
-      const wheel = new THREE.Mesh(wheelGeom, mat);
-      // Cylinder +Y points outward for side=-1 (rot +PI/2 -> -X) and outward for side=+1 (rot -PI/2 -> +X)
-      wheel.rotation.z = side === -1 ? Math.PI / 2 : -Math.PI / 2;
-      wheel.castShadow = true;
-      pivot.add(wheel);
-
-      const flange = new THREE.Mesh(flangeGeom, wheelMat);
-      flange.rotation.z = Math.PI / 2;
-      flange.position.set(-side * 0.048, 0, 0);
-      flange.castShadow = true;
-      pivot.add(flange);
-
-      pair.add(pivot);
-      return pivot;
-    };
-
-    const leftPivot = buildSideWheel(-1);
-    const rightPivot = buildSideWheel(1);
-    return { pair, leftPivot, rightPivot };
+    if (isFuzzy) {
+      // Soft backlit fuzzy velvet halo shell (wisps removed to eliminate per-frame alpha flicker)
+      const halo = new THREE.Mesh(new THREE.SphereGeometry(radius * 1.075, 28, 22), haloMat);
+      g.add(halo);
+    }
+    return g;
   };
 
-  const cylFront = makeWheelPair(0.18, false);
-  const cylRear = makeWheelPair(-0.18, false);
-  const coneFront = makeWheelPair(0.18, true);
-  const coneRear = makeWheelPair(-0.18, true);
-  trainGroup.add(cylFront.pair, cylRear.pair, coneFront.pair, coneRear.pair);
+  const smoothBall = makeBall(0.118, false);
+  const fuzzyBall = makeBall(0.140, true);
+  group.add(smoothBall, fuzzyBall);
 
-  // Miniature cartoon steam locomotive chassis
-  const loco = new THREE.Group();
-  const chassis = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.05, 0.56), trainTerra);
-  chassis.position.set(0, 0.09, 0);
-  chassis.castShadow = true;
-  loco.add(chassis);
+  // Red high-speed airflow streaks
+  const redFlows = new THREE.Group();
+  for (const fy of [-0.11, 0.0, 0.11]) {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.018, 0.020), redFlowMat);
+    bar.position.set(-0.22, 0.34 + fy, 0.08);
+    redFlows.add(bar);
+  }
+  group.add(redFlows);
 
-  const boiler = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.34, 20), trainCobalt);
-  boiler.rotation.x = Math.PI / 2;
-  boiler.position.set(0, 0.23, 0.08);
-  boiler.castShadow = true;
-  loco.add(boiler);
+  // Cyan laminar air-cushion ring hugging the fuzzy ball
+  const cyanCushion = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.018, 12, 40), cyanFlowMat);
+  cyanCushion.position.set(0, 0.42, 0);
+  group.add(cyanCushion);
 
-  const cab = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.28, 0.2), trainCobalt);
-  cab.position.set(0, 0.25, -0.17);
-  cab.castShadow = true;
-  loco.add(cab);
+  // Emerald IN! baseline glow strip + Topspin Curve Arc
+  const inZone = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.020, 0.56), emeraldMat);
+  inZone.position.set(0.46, 0.10, 0);
+  group.add(inZone);
 
-  const cabRoof = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.035, 0.24), brassMat);
-  cabRoof.position.set(0, 0.4, -0.17);
-  cabRoof.castShadow = true;
-  loco.add(cabRoof);
-
-  const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.038, 0.14, 16), trainTerra);
-  stack.position.set(0, 0.38, 0.18);
-  stack.castShadow = true;
-  loco.add(stack);
-
-  const cowcatcher = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.14, 4), brassMat);
-  cowcatcher.rotation.y = Math.PI / 4;
-  cowcatcher.rotation.x = Math.PI / 2;
-  cowcatcher.position.set(0, 0.09, 0.32);
-  cowcatcher.castShadow = true;
-  loco.add(cowcatcher);
-  trainGroup.add(loco);
-
-  // Friction spark / contact highlights
-  const spark = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 10), sparkMat);
-  spark.position.set(0.165, 0.05, 0.18);
-  spark.visible = false;
-  trainGroup.add(spark);
-
-  const contactRing = new THREE.Mesh(new THREE.TorusGeometry(0.125, 0.012, 10, 28), ringMat);
-  contactRing.rotation.y = Math.PI / 2;
-  contactRing.position.set(0.21, 0, 0.18);
-  contactRing.visible = false;
-  trainGroup.add(contactRing);
-
-  const setMode = (useCones: boolean) => {
-    cylFront.pair.visible = !useCones;
-    cylRear.pair.visible = !useCones;
-    coneFront.pair.visible = useCones;
-    coneRear.pair.visible = useCones;
-  };
+  const curvePts = [
+    new THREE.Vector3(-0.56, 0.28, 0),
+    new THREE.Vector3(-0.18, 0.68, 0),
+    new THREE.Vector3(0.24, 0.58, 0),
+    new THREE.Vector3(0.48, 0.20, 0),
+  ];
+  const topspinArc = new THREE.Mesh(
+    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(curvePts), 28, 0.018, 8, false),
+    goldArcMat
+  );
+  group.add(topspinArc);
 
   return {
     group,
     update: (state, p, t) => {
-      trainGroup.position.set(0, 0.155, 0);
-      trainGroup.rotation.set(0, 0, 0);
-      loco.visible = true;
-      spark.visible = false;
-      contactRing.visible = false;
+      netGroup.visible = true;
+      smoothBall.visible = false;
+      fuzzyBall.visible = false;
+      redFlows.visible = false;
+      cyanCushion.visible = false;
+      inZone.visible = false;
+      topspinArc.visible = false;
 
-      const useCones =
-        state === 'cone_reveal' ||
-        state === 'cone_shift' ||
-        state === 'radius_diff' ||
-        state === 'smooth_curve' ||
-        state === 'final_train';
-      setMode(useCones);
-
-      let spinSpeed = 10;
-      if (state === 'speeding_train') {
-        trainGroup.position.z = Math.sin(t * 9) * 0.08;
-        trainGroup.rotation.z = Math.sin(t * 7) * 0.03;
-      } else if (state === 'flange_detail' || state === 'cylinder_wheel') {
-        loco.visible = state === 'cylinder_wheel';
-        trainGroup.position.x = 0.035;
-      } else if (state === 'flange_grind') {
-        loco.visible = false;
-        trainGroup.position.x = 0.04 + Math.sin(t * 75) * 0.008;
-        spark.visible = Math.sin(t * 45) > -0.2;
-        spark.scale.setScalar(0.8 + 0.5 * Math.abs(Math.sin(t * 50)));
-      } else if (state === 'cylinder_derail') {
-        const jump = Math.min(1, p * 1.15);
-        trainGroup.position.x = jump * 0.34;
-        trainGroup.position.y = 0.155 + Math.sin(jump * Math.PI) * 0.16;
-        trainGroup.rotation.z = -jump * 0.55;
-        trainGroup.rotation.y = jump * 0.25;
-        spark.visible = p < 0.45;
-      } else if (state === 'cone_reveal') {
-        loco.visible = false;
-        spinSpeed = 4;
-      } else if (state === 'cone_shift' || state === 'radius_diff') {
-        loco.visible = false;
-        const shift = state === 'radius_diff' ? 0.055 : Math.sin(p * Math.PI * 2) * 0.065;
-        trainGroup.position.x = shift;
-        contactRing.visible = state === 'radius_diff';
-        contactRing.position.set(0.21, 0, 0.18);
-        contactRing.scale.setScalar(1 + 0.12 * Math.sin(t * 8));
-      } else if (state === 'smooth_curve' || state === 'final_train') {
-        trainGroup.position.x = Math.sin(t * 3.5) * 0.04;
-        trainGroup.rotation.y = Math.cos(t * 3.5) * 0.06;
-      }
-
-      const ang = t * spinSpeed;
-      for (const pair of [cylFront, cylRear, coneFront, coneRear]) {
-        pair.leftPivot.rotation.x = ang;
-        pair.rightPivot.rotation.x = ang;
+      if (state === 'smooth_fast') {
+        smoothBall.visible = true;
+        redFlows.visible = true;
+        const bx = THREE.MathUtils.lerp(-0.55, 0.72, (p * 1.15) % 1.0);
+        smoothBall.position.set(bx, 0.42 + Math.sin(p * Math.PI) * 0.18, 0);
+        smoothBall.rotation.set(0.3, 0.2, -t * 10);
+        redFlows.position.x = bx * 0.45 - 0.15;
+      } else if (state === 'wind_tunnel') {
+        netGroup.visible = false;
+        smoothBall.visible = true;
+        redFlows.visible = true;
+        smoothBall.position.set(0, 0.40 + Math.sin(t * 6) * 0.02, 0);
+        smoothBall.scale.setScalar(1.38);
+        smoothBall.rotation.set(t * 2, t * 4, 0);
+        redFlows.position.x = Math.sin(t * 12) * 0.18;
+      } else if (state === 'fuzzy_drag') {
+        netGroup.visible = false;
+        fuzzyBall.visible = true;
+        cyanCushion.visible = true;
+        fuzzyBall.position.set(0, 0.44 + Math.sin(t * 3.0) * 0.022, 0);
+        fuzzyBall.scale.setScalar(1.45);
+        fuzzyBall.rotation.set(0.35, t * 1.8, -t * 1.3);
+        cyanCushion.position.copy(fuzzyBall.position);
+        cyanCushion.rotation.set(Math.sin(t * 2) * 0.35, t * 2.4, t * 1.4);
+      } else if (state === 'topspin_curve') {
+        fuzzyBall.visible = true;
+        topspinArc.visible = true;
+        inZone.visible = true;
+        const k = Math.min(1.0, (p * 1.1) % 1.0);
+        const curve = new THREE.CatmullRomCurve3(curvePts);
+        const pos = curve.getPoint(k);
+        fuzzyBall.position.copy(pos);
+        fuzzyBall.scale.setScalar(0.95);
+        fuzzyBall.rotation.set(0.3, 0.4, -t * 14);
+        inZone.scale.setScalar(1.0 + 0.05 * Math.sin(t * 8));
+      } else {
+        fuzzyBall.visible = true;
+        inZone.visible = true;
+        const rx = Math.sin(t * 2.8) * 0.46;
+        fuzzyBall.position.set(rx, 0.36 + Math.abs(Math.cos(t * 2.8)) * 0.28, 0);
+        fuzzyBall.scale.setScalar(1.02);
+        fuzzyBall.rotation.set(0.25, 0.3, -rx * 8);
       }
     },
   };

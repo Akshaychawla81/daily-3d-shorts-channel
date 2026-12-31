@@ -128,7 +128,7 @@ function buildShots(): Shot[] {
       b,
       dissolve: idx > 0 && (es.dissolve ?? es.scene !== SPEC.shots[idx - 1].scene),
       look: SCENE_LOOKS[es.scene],
-      hand: 0.9,
+      hand: 0,
       blur: 4,
       cam: (t) => ({ pos: move(t, a, b, p0, p1), tgt: move(t, a, b, t0, t1), fov: es.fov ?? 48 }),
       act: (t, f) => {

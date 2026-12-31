@@ -1,39 +1,144 @@
 {
-  "slug": "why-bridges-have-metal-teeth",
-  "title": "Why Bridges Have Metal Teeth",
-  "yt_title": "Why Bridges Have Metal Teeth #Shorts",
-  "yt_description": "Why Bridges Have Metal Teeth #Shorts\n\n#Engineering #ScienceFacts #Shorts",
-  "yt_tags": ["Shorts", "Engineering", "ScienceFacts", "Physics"],
+  "slug": "why-tennis-balls-are-fuzzy",
+  "title": "Why Tennis Balls Are Fuzzy",
+  "yt_title": "Why Tennis Balls Are Fuzzy #Shorts",
+  "yt_description": "A smooth tennis ball flies way too fast to play a fair match. Tiny felt fibers grab air for controlled drag and massive topspin! #Physics #Tennis #Shorts",
+  "yt_tags": ["Shorts", "Physics", "Tennis", "Aerodynamics", "Engineering"],
   "voice": "am_puck",
   "speed": 1.18,
   "music_mode": "marimba",
-  "music_bpm": 116,
-  "script": "He sawed giant metal gaps right across a busy highway bridge.",
+  "music_bpm": 122,
+  "script": "A smooth tennis ball flies way too fast to play a fair match. Without fuzz, air glides straight past it, making every serve rocket out like a bullet. So engineers covered it in thousands of tiny felt fibers. Those fuzzy hairs grab a thin layer of air, creating controlled drag that slows the ball down right over the court. Even better, the fuzz grips the strings so players can whip massive topspin that curves the ball straight inside the line. That fuzzy layer is the secret behind every rally.",
   "cast": {
-    "engineer": {
+    "hero": {
       "body": "#1d3557",
       "shirt": "#f4f1de",
-      "apron": "#d65a31",
+      "apron": "#2b6cb0",
       "hat": "goggles",
-      "hatColor": "#e9c46a",
+      "hatColor": "#38bdf8",
       "hair": "#3a2618",
-      "blush": true
+      "blush": true,
+      "skin": "#f6dec2"
+    },
+    "skeptic": {
+      "body": "#2b2d42",
+      "shirt": "#f1faee",
+      "hat": "tophat",
+      "hatColor": "#1d3557",
+      "hair": "#4a3728",
+      "mustache": true,
+      "waistcoat": true,
+      "skin": "#f6dec2"
     }
   },
   "shots": [
     {
-      "id": "open",
+      "id": "hook",
       "start_word": "__START__",
-      "scene": "workshop",
-      "cam_from": [0.2, 1.4, 2.8],
-      "cam_to": [0.4, 1.35, 2.2],
-      "tgt_from": [0, 1.0, 0],
-      "tgt_to": [0, 1.05, 0],
-      "sign_title": "EXPANSION GAP",
-      "sign_sub": "TEST",
-      "prop": "gear",
+      "scene": "outdoor",
+      "cam_from": [0.22, 1.66, 3.25],
+      "cam_to": [0.0, 1.56, 2.95],
+      "tgt_from": [0.0, 1.12, -0.25],
+      "tgt_to": [0.0, 1.06, -0.25],
+      "fov": 50,
+      "prop_state": "smooth_fast",
+      "diagram": {
+        "mode": "alert",
+        "title": "WAY TOO FAST",
+        "callout": "SMOOTH BALL = BULLET"
+      },
       "actors": [
-        { "who": "engineer", "x": -0.5, "z": 0.4, "face": "determined", "arms": "point", "turn": 0.3 }
+        { "who": "hero", "x": -0.58, "z": -0.82, "face": "shock", "arms": "up", "turn": 0.3, "talk": true }
+      ]
+    },
+    {
+      "id": "wind",
+      "start_word": "Without",
+      "scene": "lab",
+      "dissolve": true,
+      "cam_from": [-0.30, 1.62, 3.10],
+      "cam_to": [0.22, 1.52, 2.85],
+      "tgt_from": [0.0, 1.06, -0.25],
+      "tgt_to": [0.0, 1.02, -0.25],
+      "fov": 50,
+      "prop_state": "wind_tunnel",
+      "diagram": {
+        "mode": "alert",
+        "title": "ZERO GRIP",
+        "callout": "145 MPH • OUT!"
+      },
+      "actors": [
+        { "who": "hero", "x": -0.66, "z": -0.82, "face": "worried", "arms": "point", "turn": 0.35, "talk": true },
+        { "who": "skeptic", "x": 0.66, "z": -0.82, "face": "shock", "arms": "up", "turn": -0.35 }
+      ]
+    },
+    {
+      "id": "fuzz",
+      "start_word": "engineers",
+      "scene": "workshop",
+      "dissolve": true,
+      "cam_from": [0.28, 1.78, 3.45],
+      "cam_to": [-0.22, 1.68, 3.10],
+      "tgt_from": [0.0, 1.26, -0.25],
+      "tgt_to": [0.0, 1.20, -0.25],
+      "fov": 50,
+      "prop_state": "fuzzy_drag",
+      "diagram": {
+        "mode": "compare",
+        "title": "SMOOTH VS FUZZY",
+        "left_label": "145 MPH OUT",
+        "right_label": "105 MPH IN",
+        "left_bad": true,
+        "right_good": true,
+        "callout": "CONTROLLED DRAG"
+      },
+      "actors": [
+        { "who": "hero", "x": -0.62, "z": -0.82, "face": "determined", "arms": "point", "turn": 0.35, "talk": true },
+        { "who": "skeptic", "x": 0.62, "z": -0.82, "face": "neutral", "arms": "cross", "turn": -0.35 }
+      ]
+    },
+    {
+      "id": "spin",
+      "start_word": "topspin",
+      "scene": "lab",
+      "dissolve": true,
+      "cam_from": [0.0, 1.62, 3.45],
+      "cam_to": [0.0, 1.50, 3.05],
+      "tgt_from": [0.0, 1.06, -0.25],
+      "tgt_to": [0.0, 1.02, -0.25],
+      "fov": 50,
+      "prop_state": "topspin_curve",
+      "diagram": {
+        "mode": "diagram",
+        "title": "MASSIVE TOPSPIN",
+        "subtitle": "CURVES INSIDE LINE",
+        "callout": "MAGNUS EFFECT"
+      },
+      "actors": [
+        { "who": "hero", "x": -0.68, "z": -0.82, "face": "smug", "arms": "point", "turn": 0.35, "talk": true },
+        { "who": "skeptic", "x": 0.68, "z": -0.82, "face": "shock", "arms": "up", "turn": -0.35 }
+      ]
+    },
+    {
+      "id": "rally",
+      "start_word": "secret",
+      "scene": "outdoor",
+      "dissolve": true,
+      "cam_from": [0.0, 1.62, 3.65],
+      "cam_to": [0.0, 1.52, 3.25],
+      "tgt_from": [0.0, 1.08, -0.25],
+      "tgt_to": [0.0, 1.02, -0.25],
+      "fov": 52,
+      "prop_state": "rally_payoff",
+      "diagram": {
+        "mode": "diagram",
+        "title": "PLAYABLE RALLY",
+        "subtitle": "PERFECT SPEED & SPIN",
+        "callout": "FUZZY = GENIUS"
+      },
+      "actors": [
+        { "who": "hero", "x": -0.68, "z": -0.82, "face": "laugh", "arms": "up", "turn": 0.35, "talk": true },
+        { "who": "skeptic", "x": 0.68, "z": -0.82, "face": "smirk", "arms": "hips", "turn": -0.35 }
       ]
     }
   ],
