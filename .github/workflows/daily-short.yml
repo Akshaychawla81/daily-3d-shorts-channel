@@ -6,7 +6,10 @@ concurrency:
 
 on:
   schedule:
-    # 04:47 PM IST (11:17 UTC) -> generates Hyperframes + AI 3D visual Short & schedules go-live at 8:30 PM IST (15:00 UTC)
+    # Daily 2 Shorts:
+    # 1) 12:30 PM IST (07:00 UTC) -> immediate publish
+    # 2) 08:30 PM IST (15:00 UTC, generated at 11:17 UTC) -> scheduled peak evening slot
+    - cron: '0 7 * * *'
     - cron: '17 11 * * *'
   workflow_dispatch:
     inputs:
@@ -74,6 +77,9 @@ jobs:
       - name: Install Python dependencies
         run: pip install -q numpy scipy edge-tts kokoro-onnx faster-whisper google-api-python-client google-auth-oauthlib
 
+      - name: Install Node dependencies for Remotion polish
+        run: npm ci --no-audit --no-fund --silent || npm install --no-audit --no-fund --silent
+
       - name: Restore YouTube OAuth credentials
         env:
           YT_CLIENT_SECRET_JSON: ${{ secrets.YT_CLIENT_SECRET_JSON }}
@@ -89,10 +95,11 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           SHORT_TOPIC: ${{ inputs.topic || '' }}
           YT_PRIVACY: ${{ inputs.privacy || 'public' }}
-          YT_PUBLISH_AT_UTC: ${{ github.event_name == 'schedule' && '15:00' || inputs.publish_at_utc || '' }}
+          YT_PUBLISH_AT_UTC: ${{ github.event.schedule == '17 11 * * *' && '15:00' || inputs.publish_at_utc || '' }}
           YT_MADE_FOR_KIDS: 'false'
           YT_CATEGORY: '27'
           DRY_RUN: ${{ inputs.dry_run == true && 'true' || 'false' }}
+          ENABLE_REMOTION_POLISH: 'true'
           WHISPER_MODEL: 'base.en'
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}

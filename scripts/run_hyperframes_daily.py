@@ -868,7 +868,7 @@ def build_hyperframes_project(hf_dir: Path, plan: dict, pal: dict, duration: flo
     return cuts
 
 
-def mix_with_ffmpeg(raw_mp4: Path, mp3: Path, bgm: Path, sfx_dir: Path, ass_path: Path, cuts: list[float], out_mp4: Path):
+def mix_with_ffmpeg(raw_mp4: Path, mp3: Path, bgm: Path, sfx_dir: Path, ass_path: Path, cuts: list[float], out_mp4: Path, burn_ass: bool = True):
     def ms(sec: float) -> int:
         return max(0, int(round(sec * 1000)))
 
@@ -878,6 +878,7 @@ def mix_with_ffmpeg(raw_mp4: Path, mp3: Path, bgm: Path, sfx_dir: Path, ass_path
     cr_ms = ms(cuts[3] + 2.0)
     dg_ms = ms(cuts[5] + 1.4)
 
+    vfilter = f"ass={ass_path.name},unsharp=3:3:0.35:3:3:0.0" if burn_ass else "unsharp=3:3:0.35:3:3:0.0"
     fc = (
         f"[2:a]volume=0.22[bgm];"
         f"[3:a]adelay={pop_ms}|{pop_ms},volume=0.52[p1];"
@@ -893,7 +894,7 @@ def mix_with_ffmpeg(raw_mp4: Path, mp3: Path, bgm: Path, sfx_dir: Path, ass_path
         f"[1:a]volume=1.0[vo];"
         f"[vo][bgm][p1][wh1][wh2][wh3][wh4][wh5][bm][cr][dg]amix=inputs=11:duration=first:normalize=0,"
         f"loudnorm=I=-14:TP=-1.5:LRA=11[aout];"
-        f"[0:v]ass={ass_path.name}[vout]"
+        f"[0:v]{vfilter}[vout]"
     )
     cmd = [
         "ffmpeg", "-y",
@@ -907,8 +908,9 @@ def mix_with_ffmpeg(raw_mp4: Path, mp3: Path, bgm: Path, sfx_dir: Path, ass_path
         "-i", str(sfx_dir / "ding.wav"),
         "-filter_complex", fc,
         "-map", "[vout]", "-map", "[aout]",
-        "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p",
-        "-c:a", "aac", "-b:a", "192k", "-shortest",
+        "-c:v", "libx264", "-preset", "slow", "-crf", "15", "-tune", "animation",
+        "-pix_fmt", "yuv420p", "-movflags", "+faststart",
+        "-c:a", "aac", "-b:a", "256k", "-shortest",
         str(out_mp4),
     ]
     subprocess.run(cmd, cwd=str(ass_path.parent), check=True)
@@ -996,9 +998,33 @@ def main():
     raw_mp4 = WORK_DIR / "hf_raw.mp4"
     subprocess.run([npx, "--yes", "hyperframes@0.10.46", "render", "--output", str(raw_mp4)], cwd=str(hf_dir), check=True)
 
-    # 6. Mix voice + ducked BGM + SFX + burn Whisper captions + -14 LUFS
+    # 5b. Optional Remotion polish layer (spring-pop gold captions + progress bar + beat zooms + watermark)
+    video_for_mix = raw_mp4
+    burn_ass = True
+    if os.environ.get("ENABLE_REMOTION_POLISH", "false").lower() == "true" and (ROOT / "src" / "hf_hybrid_index.tsx").exists():
+        try:
+            stage_dir = ROOT / "public" / "hf_hybrid"
+            stage_dir.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(raw_mp4, stage_dir / "hf_raw.mp4")
+            (stage_dir / "words.json").write_text(json.dumps(words, indent=2), encoding="utf-8")
+            rem_out = WORK_DIR / "remotion_polished.mp4"
+            dur_frames = max(30, int(round((dur + 0.45) * 30)))
+            props = json.dumps({"durationInFrames": dur_frames, "beats": [round(float(c), 2) for c in cuts[1:]]})
+            subprocess.run([
+                npx, "remotion", "render", "src/hf_hybrid_index.tsx", "HfHybrid",
+                str(rem_out), "--codec=h264", "--concurrency=2",
+                "--image-format=png", "--crf=14", f"--props={props}",
+            ], cwd=str(ROOT), check=True)
+            if rem_out.exists() and rem_out.stat().st_size > 100_000:
+                video_for_mix = rem_out
+                burn_ass = False
+                print(f"Remotion polish applied: {rem_out} ({rem_out.stat().st_size:,} bytes)", flush=True)
+        except Exception as exc:
+            print(f"Warning: Remotion polish skipped ({exc}); falling back to ASS captions.", flush=True)
+
+    # 6. Mix voice + ducked BGM + SFX + sharp HD FFmpeg master (-14 LUFS, crf 15, tune animation)
     final_mp4 = ARTIFACTS_DIR / f"{plan['slug']}.mp4"
-    mix_with_ffmpeg(raw_mp4, mp3_path, bgm_path, sfx_dir, ass_path, cuts, final_mp4)
+    mix_with_ffmpeg(video_for_mix, mp3_path, bgm_path, sfx_dir, ass_path, cuts, final_mp4, burn_ass=burn_ass)
     print(f"FINAL SHORT READY: {final_mp4} ({final_mp4.stat().st_size:,} bytes)", flush=True)
 
     if args.dry_run:
