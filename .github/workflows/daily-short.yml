@@ -93,6 +93,8 @@ jobs:
       - name: Generate Hyperframes Short (AI 3D renders + Edge TTS + Whisper + FFmpeg) & upload
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           SHORT_TOPIC: ${{ inputs.topic || '' }}
           YT_PRIVACY: ${{ inputs.privacy || 'public' }}
           YT_PUBLISH_AT_UTC: ${{ github.event.schedule == '17 11 * * *' && '15:00' || inputs.publish_at_utc || '' }}

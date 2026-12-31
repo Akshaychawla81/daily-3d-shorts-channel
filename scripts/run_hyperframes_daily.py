@@ -45,11 +45,20 @@ TEXT_MODELS = [
     m.strip()
     for m in os.environ.get(
         "GEMINI_MODELS",
-        "gemini-3-flash-preview,gemini-3.5-flash-lite,gemini-flash-latest",
+        "gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite,gemini-3-flash-preview,gemini-flash-latest",
     ).split(",")
     if m.strip()
 ]
-IMAGE_MODEL = os.environ.get("GEMINI_IMAGE_MODEL", "gemini-2.5-flash-image").strip()
+IMAGE_MODELS = [
+    m.strip()
+    for m in os.environ.get(
+        "GEMINI_IMAGE_MODELS",
+        "gemini-3.1-flash-image,gemini-2.5-flash-image",
+    ).split(",")
+    if m.strip()
+]
+CF_ACCOUNT_ID = os.environ.get("CF_ACCOUNT_ID", "").strip()
+CF_API_TOKEN = os.environ.get("CF_API_TOKEN", "").strip()
 
 EDGE_VOICES = [
     "en-US-AndrewNeural",
@@ -163,7 +172,6 @@ def generate_fallback_png(out_path: Path, bg_hex: str, accent_hex: str, seed: in
 
 
 def generate_image(prompt: str, api_key: str, out_path: Path, bg_hex: str, accent_hex: str, seed: int) -> bool:
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{IMAGE_MODEL}:generateContent?key={api_key}"
     payload = {
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {
@@ -171,28 +179,57 @@ def generate_image(prompt: str, api_key: str, out_path: Path, bg_hex: str, accen
             "imageConfig": {"aspectRatio": "9:16"},
         },
     }
-    # Priority 1: Gemini native image model (if quota allows)
-    try:
-        req = urllib.request.Request(
-            url,
-            data=json.dumps(payload).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        with urllib.request.urlopen(req, timeout=90) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-        parts = data.get("candidates", [{}])[0].get("content", {}).get("parts", [])
-        for pt in parts:
-            inl = pt.get("inlineData") or pt.get("inline_data")
-            if inl and inl.get("data"):
-                raw_bytes = base64.b64decode(inl["data"])
-                out_path.write_bytes(raw_bytes)
-                print(f"Image OK via {IMAGE_MODEL} ({len(raw_bytes):,} bytes): {out_path.name}", flush=True)
-                return True
-    except Exception as exc:
-        print(f"Gemini image unavailable ({out_path.name}): {exc} -> trying Pollinations", flush=True)
+    # Priority 1: Gemini native image models (gemini-3.1-flash-image -> gemini-2.5-flash-image)
+    for img_model in IMAGE_MODELS:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{img_model}:generateContent?key={api_key}"
+        try:
+            req = urllib.request.Request(
+                url,
+                data=json.dumps(payload).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=90) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            parts = data.get("candidates", [{}])[0].get("content", {}).get("parts", [])
+            for pt in parts:
+                inl = pt.get("inlineData") or pt.get("inline_data")
+                if inl and inl.get("data"):
+                    raw_bytes = base64.b64decode(inl["data"])
+                    out_path.write_bytes(raw_bytes)
+                    print(f"Image OK via {img_model} ({len(raw_bytes):,} bytes): {out_path.name}", flush=True)
+                    return True
+        except Exception as exc:
+            print(f"Gemini image ({img_model}) unavailable ({out_path.name}): {exc}", flush=True)
 
-    # Priority 2: Free Pollinations.ai 9:16 render (cropped 8% off bottom to remove footer badge, scaled to 1080x1920)
+    # Priority 2: Free Cloudflare Workers AI (FLUX.1-schnell, 10k neurons/day free)
+    if CF_ACCOUNT_ID and CF_API_TOKEN:
+        cf_url = f"https://api.cloudflare.com/client/v4/accounts/{CF_ACCOUNT_ID}/ai/run/@cf/black-forest-labs/flux-1-schnell"
+        try:
+            req = urllib.request.Request(
+                cf_url,
+                data=json.dumps({"prompt": prompt[:900], "steps": 4}).encode("utf-8"),
+                headers={"Authorization": f"Bearer {CF_API_TOKEN}", "Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=90) as resp:
+                raw_json = json.loads(resp.read().decode("utf-8"))
+            b64_img = raw_json.get("result", {}).get("image")
+            if b64_img:
+                tmp = out_path.with_suffix(".cf.jpg")
+                tmp.write_bytes(base64.b64decode(b64_img))
+                subprocess.run([
+                    "ffmpeg", "-y", "-v", "error", "-i", str(tmp),
+                    "-vf", "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920",
+                    "-q:v", "2", str(out_path),
+                ], check=True)
+                tmp.unlink(missing_ok=True)
+                print(f"Image OK via Cloudflare FLUX.1-schnell ({out_path.stat().st_size:,} bytes): {out_path.name}", flush=True)
+                return True
+        except Exception as exc:
+            print(f"Cloudflare FLUX failed ({out_path.name}): {exc}", flush=True)
+
+    # Priority 3: Free Pollinations.ai 9:16 render (cropped 8% off bottom to remove footer badge, scaled to 1080x1920)
     enc = urllib.parse.quote(prompt[:420])
     pol_url = f"https://image.pollinations.ai/prompt/{enc}?width=768&height=1344&nologo=true&seed={1000 + seed * 17}"
     for attempt in range(2):
