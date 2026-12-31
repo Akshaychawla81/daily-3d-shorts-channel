@@ -5,12 +5,10 @@ concurrency:
   cancel-in-progress: false
 
 on:
-  schedule:
-    # Daily 2 Shorts:
-    # 1) 12:30 PM IST (07:00 UTC) -> immediate publish
-    # 2) 08:30 PM IST (15:00 UTC, generated at 11:17 UTC) -> scheduled peak evening slot
-    - cron: '0 7 * * *'
-    - cron: '17 11 * * *'
+  # PAUSED while finalizing the new story-driven Akkii Clips Hyperframes+GSAP+Remotion template locally.
+  # schedule:
+  #   - cron: '0 7 * * *'
+  #   - cron: '17 11 * * *'
   workflow_dispatch:
     inputs:
       topic:
