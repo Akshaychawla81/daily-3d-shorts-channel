@@ -2,8 +2,8 @@
   "channel": "Akkii Clips",
   "channel_url": "https://www.youtube.com/channel/UCA4fJtT9O09DaltHho4vujw",
   "schedule": "Daily at 8:30 PM IST",
-  "last_updated_ist": "2026-12-31 16:50:47 IST",
-  "total_uploaded": 23,
+  "last_updated_ist": "2026-12-31 21:17:22 IST",
+  "total_uploaded": 24,
   "total_reels": 0,
   "queued_count": 0,
   "uploads": [
@@ -212,6 +212,15 @@
       "video_id": "GWGXBLaIH0w",
       "shorts_url": "https://youtube.com/shorts/GWGXBLaIH0w",
       "title": "Why Silent Rooms Have Spikes #Shorts",
+      "status": "uploaded"
+    },
+    {
+      "timestamp_ist": "2026-12-31 21:17:19 IST",
+      "channel_id": "UCA4fJtT9O09DaltHho4vujw",
+      "channel_title": "Akkii Clips",
+      "video_id": "COxuh6B97Ho",
+      "shorts_url": "https://youtube.com/shorts/COxuh6B97Ho",
+      "title": "The Fire Nozzle That Used Mist #Shorts",
       "status": "uploaded"
     }
   ]

@@ -22,7 +22,8 @@
     "The Wasp Waist Secret",
     "Why Overhead Wires Zig Zag",
     "The Airplane's Static Needles",
-    "Why Silent Rooms Have Spikes"
+    "Why Silent Rooms Have Spikes",
+    "The Fire Mist Miracle"
   ],
   "uploads": [
     {
@@ -166,6 +167,12 @@
       "title": "Why Silent Rooms Have Spikes #Shorts",
       "privacy": "public",
       "engine": "hyperframes"
+    },
+    {
+      "date_ist": "2026-12-31 21:17:19 IST",
+      "slug": "the-mist-nozzle-miracle",
+      "title": "The Fire Nozzle That Used Mist #Shorts",
+      "privacy": "public"
     }
   ]
 }
