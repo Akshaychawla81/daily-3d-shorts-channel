@@ -2,8 +2,8 @@
   "channel": "Akkii Clips",
   "channel_url": "https://www.youtube.com/channel/UCA4fJtT9O09DaltHho4vujw",
   "schedule": "Daily at 8:30 PM IST",
-  "last_updated_ist": "2027-01-02 19:54:29 IST",
-  "total_uploaded": 27,
+  "last_updated_ist": "2027-01-02 23:11:08 IST",
+  "total_uploaded": 28,
   "total_reels": 0,
   "queued_count": 0,
   "uploads": [
@@ -248,6 +248,15 @@
       "video_id": "CjKsAyp1wuM",
       "shorts_url": "https://youtube.com/shorts/CjKsAyp1wuM",
       "title": "The Tiny Hump That Saved Zippers #Shorts",
+      "status": "uploaded"
+    },
+    {
+      "timestamp_ist": "2027-01-02 23:11:06 IST",
+      "channel_id": "UCA4fJtT9O09DaltHho4vujw",
+      "channel_title": "Akkii Clips",
+      "video_id": "kFg9Ef4c5Jc",
+      "shorts_url": "https://youtube.com/shorts/kFg9Ef4c5Jc",
+      "title": "The Tiny Flap That Defied Physics #Shorts",
       "status": "uploaded"
     }
   ]
