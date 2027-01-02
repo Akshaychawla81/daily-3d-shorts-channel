@@ -2,8 +2,8 @@
   "channel": "Akkii Clips",
   "channel_url": "https://www.youtube.com/channel/UCA4fJtT9O09DaltHho4vujw",
   "schedule": "Daily at 8:30 PM IST",
-  "last_updated_ist": "2027-01-02 00:38:07 IST",
-  "total_uploaded": 26,
+  "last_updated_ist": "2027-01-02 19:54:29 IST",
+  "total_uploaded": 27,
   "total_reels": 0,
   "queued_count": 0,
   "uploads": [
@@ -239,6 +239,15 @@
       "video_id": "1WlB0zRN2hE",
       "shorts_url": "https://youtube.com/shorts/1WlB0zRN2hE",
       "title": "The Bridge That Needed To Breathe #Shorts",
+      "status": "uploaded"
+    },
+    {
+      "timestamp_ist": "2027-01-02 19:54:27 IST",
+      "channel_id": "UCA4fJtT9O09DaltHho4vujw",
+      "channel_title": "Akkii Clips",
+      "video_id": "CjKsAyp1wuM",
+      "shorts_url": "https://youtube.com/shorts/CjKsAyp1wuM",
+      "title": "The Tiny Hump That Saved Zippers #Shorts",
       "status": "uploaded"
     }
   ]
